@@ -310,7 +310,7 @@
   function abrirModalPrecio(id, nombre, precio) {
     document.getElementById('edit-prod-id').value = id;
     document.getElementById('edit-prod-nombre').innerText = nombre;
-    document.getElementById('edit-prod-precio').value = parseFloat(precio);
+    document.getElementById('edit-prod-precio').value = Number.parseFloat(precio);
     SafariUI.openModal('modal-editar-precio');
   }
 </script>

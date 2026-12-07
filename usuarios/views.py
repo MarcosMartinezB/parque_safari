@@ -6,7 +6,7 @@ from django.http import JsonResponse
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.cache import never_cache
 from django.core.cache import cache
 from django.utils import timezone
@@ -143,6 +143,7 @@ def logout_view(request):
 
 
 @login_required
+@require_GET
 @never_cache
 def panel_redireccion(request):
     """Redirige al dashboard operativo correspondiente según el rol del usuario (HU-04)"""

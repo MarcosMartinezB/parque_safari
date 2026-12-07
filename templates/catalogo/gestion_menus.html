@@ -14,9 +14,9 @@
 
 <!-- Selector Táctil de Punto de Venta -->
 <div class="card-box" style="margin-bottom: 24px;">
-  <label style="font-weight: 800; font-size: 1.08rem; color: var(--safari-dark); display: block; margin-bottom: 12px;">
+  <p style="font-weight: 800; font-size: 1.08rem; color: var(--safari-dark); display: block; margin-bottom: 12px;">
     Seleccione el Establecimiento a Configurar:
-  </label>
+  </p>
   <div style="display: flex; gap: 12px; flex-wrap: wrap;">
     {% for pv in puntos %}
       <a href="?pv={{ pv.id_punto_venta }}" class="btn-touch {% if pv_seleccionado and pv_seleccionado.id_punto_venta == pv.id_punto_venta %}btn-safari-primary{% else %}btn-outline{% endif %}">
@@ -86,7 +86,7 @@
               <input type="hidden" name="action" value="actualizar_orden">
               <input type="hidden" name="pv_id" value="{{ pv_seleccionado.id_punto_venta }}">
               <input type="hidden" name="producto_id" value="{{ p.id_producto }}">
-              <input type="number" name="orden" value="{{ row.orden }}" min="1" max="999" required class="form-control touch-input" style="width: 82px; padding: 6px 10px; font-weight: 800; text-align: center;">
+              <input type="number" id="orden-prod-{{ p.id_producto }}" name="orden" value="{{ row.orden }}" min="1" max="999" required aria-label="Posición de orden para {{ p.nombre }}" class="form-control touch-input" style="width: 82px; padding: 6px 10px; font-weight: 800; text-align: center;">
               <button type="submit" class="btn-touch btn-outline btn-table-action">Guardar</button>
             </form>
             {% else %}

@@ -43,7 +43,7 @@
         <option value="rol">Rol</option>
         <option value="local">Local / Cajero</option>
       </select>
-      <input type="search" id="buscador-fiado" class="form-control touch-input search-field-input" maxlength="60" placeholder="🔍 Escriba para buscar..." oninput="filtrarTablaFiado()">
+      <input type="search" id="buscador-fiado" class="form-control touch-input search-field-input" maxlength="60" placeholder="🔍 Escriba para buscar..." aria-label="Buscar consumo interno" oninput="filtrarTablaFiado()">
     </div>
     {% if trabajador_seleccionado %}
     <a href="{% url 'consumos_internos_panel' %}" class="btn-touch btn-secondary">Limpiar Filtro</a>

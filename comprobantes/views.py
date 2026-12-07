@@ -10,12 +10,12 @@ from auditoria.models import RegistroAuditoria
 def _tipos_comprobante_permitidos(user):
     """Menor privilegio por rol (RBAC): define los tickets que puede visualizar cada perfil."""
     if user.is_superuser or (user.rol and user.rol.nombre_rol in ('Administrador', 'Cajero')):
-        return ('BOLETA_INTERNA', 'PEDIDO_PAGADO', 'COCINA')
+        return ['BOLETA_INTERNA', 'PEDIDO_PAGADO', 'COCINA']
     if user.rol and user.rol.nombre_rol == 'Mesero':
-        return ('COCINA', 'PEDIDO_PAGADO')
+        return ['COCINA', 'PEDIDO_PAGADO']
     if user.rol and user.rol.nombre_rol == 'Cocinero':
-        return ('COCINA',)
-    return ()
+        return ['COCINA']
+    return []
 
 
 @login_required

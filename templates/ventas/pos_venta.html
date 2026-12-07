@@ -175,9 +175,9 @@
       </div>
 
       <!-- Selector Táctil de Medio de Pago -->
-      <label style="font-size: 0.88rem; font-weight: 800; color: var(--text-muted); display: block; margin-bottom: 8px; text-transform: uppercase;">
+      <p style="font-size: 0.88rem; font-weight: 800; color: var(--text-muted); display: block; margin-bottom: 8px; text-transform: uppercase;">
         Seleccione Medio de Pago:
-      </label>
+      </p>
       <div class="payment-method-selector">
         <button type="button" class="payment-btn selected" data-pago="EFECTIVO" onclick="setMedioPago('EFECTIVO', this)">
           💵 Efectivo
@@ -243,9 +243,9 @@
     </div>
     <p id="obs-producto-nombre" style="font-weight: 900; font-size: 1.2rem; color: var(--safari-dark); margin-bottom: 14px;"></p>
 
-    <label style="font-size: 0.92rem; font-weight: 800; color: var(--text-muted); display: block; margin-bottom: 8px;">
+    <p style="font-size: 0.92rem; font-weight: 800; color: var(--text-muted); display: block; margin-bottom: 8px;">
       Opciones rápidas de cocina:
-    </label>
+    </p>
     <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
       <button type="button" class="filter-chip" onclick="agregarTextoObs('Sin mayonesa')">Sin mayonesa</button>
       <button type="button" class="filter-chip" onclick="agregarTextoObs('Sin cebolla')">Sin cebolla</button>
@@ -385,7 +385,7 @@
     <div id="cobrar-cuenta-resumen" style="background: var(--safari-green-light); padding: 14px; border-radius: var(--radius-md); border-left: 6px solid var(--safari-green); margin-bottom: 14px;"></div>
 
     <div class="form-group">
-      <label class="form-label">Seleccione Medio de Pago:</label>
+      <p class="form-label">Seleccione Medio de Pago:</p>
       <div class="payment-method-selector">
         <button type="button" class="payment-btn cobrar-pago-btn selected" data-pago="EFECTIVO" onclick="setMedioPagoCuenta('EFECTIVO', this)">💵 Efectivo</button>
         <button type="button" class="payment-btn cobrar-pago-btn" data-pago="DEBITO" onclick="setMedioPagoCuenta('DEBITO', this)">💳 Débito</button>
@@ -397,14 +397,14 @@
 
     <div id="cobrar-vuelto-box" style="margin-bottom: 12px; background: var(--surface-warm); padding: 10px 12px; border-radius: var(--radius-md); border: 1.5px solid var(--border-color);">
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
-        <span style="font-size: 0.88rem; font-weight: 800;">Calculadora de Vuelto:</span>
+        <label for="cobrar-efectivo-recibido" style="font-size: 0.88rem; font-weight: 800;">Calculadora de Vuelto:</label>
         <div style="display: flex; gap: 6px;">
           <button type="button" class="filter-chip" style="padding: 4px 10px; font-size: 0.8rem; min-height: 30px;" onclick="document.getElementById('cobrar-efectivo-recibido').value = Math.round(cuentaCobrandoTotal); calcularVueltoCuenta();">Exacto</button>
           <button type="button" class="filter-chip" style="padding: 4px 10px; font-size: 0.8rem; min-height: 30px;" onclick="document.getElementById('cobrar-efectivo-recibido').value = 10000; calcularVueltoCuenta();">$10.000</button>
           <button type="button" class="filter-chip" style="padding: 4px 10px; font-size: 0.8rem; min-height: 30px;" onclick="document.getElementById('cobrar-efectivo-recibido').value = 20000; calcularVueltoCuenta();">$20.000</button>
         </div>
       </div>
-      <input type="number" id="cobrar-efectivo-recibido" min="0" step="100" class="form-control touch-input" placeholder="Monto entregado por cliente ($)" oninput="calcularVueltoCuenta()">
+      <input type="number" id="cobrar-efectivo-recibido" min="0" step="100" class="form-control touch-input" placeholder="Monto entregado por cliente ($)" aria-label="Monto entregado por cliente" oninput="calcularVueltoCuenta()">
       <div id="cobrar-vuelto-resultado" style="margin-top: 6px; font-size: 0.96rem; font-weight: 900; display: none;"></div>
     </div>
 

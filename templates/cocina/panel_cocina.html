@@ -32,8 +32,11 @@
   <div class="kitchen-board">
     {% for p in pedidos_pendientes %}
     <div class="kitchen-card clickable-card {% if p.estado == 'EN_PREPARACION' %}en-preparacion{% endif %}"
+         role="button"
+         tabindex="0"
          data-pedido-id="{{ p.id_pedido }}"
-         onclick="abrirDetalleComanda('{{ p.id_pedido }}', event)">
+         onclick="abrirDetalleComanda('{{ p.id_pedido }}', event)"
+         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();abrirDetalleComanda('{{ p.id_pedido }}', event);}">
       <div>
         <div class="kitchen-card-header">
           <div>

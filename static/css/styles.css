@@ -1487,7 +1487,7 @@ select.touch-input {
 /* ================= Impresión Térmica 80mm (@media print) ================= */
 @media print {
   @page {
-    size: 80mm auto;
+    size: auto;
     margin: 0;
   }
   .top-status-bar,
