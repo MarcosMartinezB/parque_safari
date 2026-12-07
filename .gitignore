@@ -23,6 +23,7 @@ media/
 
 # Documentos pesados locales e IDEs
 *.docx
+evidencias_informe3/
 .vscode/
 .idea/
 .DS_Store

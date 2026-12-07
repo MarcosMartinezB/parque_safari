@@ -121,10 +121,12 @@ class TestCocinaYMesas:
         from catalogo.models import PuntoVenta
         PuntoVenta.objects.create(nombre='Heladería Safari', ubicacion='Laguna', activo=True)
 
-        # Mesero solo ve mesas activas (A1, A2), no ve F1 inactiva
-        html_mesero = mesero_client.get(reverse('mesero_panel')).content.decode('utf-8')
-        assert 'A1' in html_mesero
-        assert 'F1' not in html_mesero
+        # Mesero solo ve mesas activas (A1, A2), no ve F1 inactiva (verifica contexto y opciones para evitar falsos positivos con token CSRF)
+        resp_mesero = mesero_client.get(reverse('mesero_panel'))
+        html_mesero = resp_mesero.content.decode('utf-8')
+        assert 'Mesa A1' in html_mesero
+        assert 'Mesa F1' not in html_mesero
+        assert 'F1 (6p)' not in html_mesero
 
         # gestion_mesas prioriza Restaurante Principal aunque Heladería Safari exista alfabéticamente antes
         html_gestion = admin_client.get(reverse('gestion_mesas')).content.decode('utf-8')
