@@ -16,21 +16,29 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ] or [f'https://{h}' for h in ALLOWED_HOSTS if not h.startswith('.')]
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',
-        'NAME': os.environ.get('MYSQL_DATABASE', 'parque_safari_db'),
-        'USER': os.environ.get('MYSQL_USER', 'parque_safari_app'),
-        'PASSWORD': os.environ['MYSQL_PASSWORD'],
-        'HOST': os.environ.get('MYSQL_HOST', '127.0.0.1'),
-        'PORT': os.environ.get('MYSQL_PORT', '3306'),
-        'CONN_MAX_AGE': 60,
-        'OPTIONS': {
-            'charset': 'utf8mb4',
-            'init_command': "SET sql_mode='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'",
-        },
+if os.environ.get('USE_SQLITE', '').lower() in ('1', 'true', 'yes'):
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db_demo.sqlite3',
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.mysql',
+            'NAME': os.environ.get('MYSQL_DATABASE', 'parque_safari_db'),
+            'USER': os.environ.get('MYSQL_USER', 'parque_safari_app'),
+            'PASSWORD': os.environ['MYSQL_PASSWORD'],
+            'HOST': os.environ.get('MYSQL_HOST', '127.0.0.1'),
+            'PORT': os.environ.get('MYSQL_PORT', '3306'),
+            'CONN_MAX_AGE': 60,
+            'OPTIONS': {
+                'charset': 'utf8mb4',
+                'init_command': "SET sql_mode='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION'",
+            },
+        }
+    }
 
 # Caché distribuida compartida entre workers WSGI (Redis opcional, respaldo en DatabaseCache)
 REDIS_URL = os.environ.get('REDIS_URL')

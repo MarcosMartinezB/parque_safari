@@ -16,6 +16,7 @@ htmlcov/
 .env.*
 !.env.example
 credenciales_usuarios.txt
+*.sqlite3
 
 # Estáticos recolectados y media local
 staticfiles/
