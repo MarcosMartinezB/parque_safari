@@ -1,0 +1,165 @@
+{% extends 'base.html' %}
+
+{% block title %}Gestión de Mesas A1 a H7 - Parque Safari{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+  <div>
+    <h1 class="page-heading">Gestión de Mesas (A1 a H7)</h1>
+    <p class="page-subtitle">
+      Series A a E de uso habitual; Series F, G y H habilitables para períodos de alta afluencia.
+    </p>
+  </div>
+  <button type="button" class="btn-touch btn-safari-primary" onclick="SafariUI.openModal('modal-crear-mesa');">
+    ➕ Nueva Mesa
+  </button>
+</div>
+
+{% if puntos_venta %}
+<div class="card-box" style="margin-bottom: 22px; padding: 18px 22px;">
+  <div style="font-weight: 800; color: var(--safari-dark); margin-bottom: 10px;">🏪 Seleccionar Punto de Venta:</div>
+  <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+    {% for pv in puntos_venta %}
+      <a href="?pv={{ pv.id_punto_venta }}" class="btn-touch btn-table-action {% if punto_venta and punto_venta.id_punto_venta == pv.id_punto_venta %}btn-safari-primary{% else %}btn-outline{% endif %}">
+        {{ pv.nombre }}
+      </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Modal Crear Mesa -->
+<div id="modal-crear-mesa" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-mesa">
+  <div class="modal-dialog" style="max-width: 460px;">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-mesa">Crear Nueva Mesa</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-crear-mesa');">&times;</button>
+    </div>
+    <form method="post" data-validate="true" id="form-crear-mesa">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="crear_mesa">
+      {% if punto_venta %}<input type="hidden" name="pv_id" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+      <div class="form-group">
+        <label class="form-label" for="mesa-codigo">Código de Mesa (Series A–H, números 1–7, ej: E3, F5):<span class="req-mark">*</span></label>
+        <input
+          type="text"
+          id="mesa-codigo"
+          name="numero_mesa"
+          class="form-control touch-input"
+          required
+          minlength="2"
+          maxlength="2"
+          pattern="[A-Ha-h][1-7]"
+          placeholder="Ej: F1"
+          style="text-transform: uppercase;"
+          data-live="true"
+          data-msg-required="Ingrese el código de la mesa."
+          data-msg-pattern="Debe ser una letra de la A a la H seguida de un número del 1 al 7 (Ej: A1, H7)."
+        >
+        <div class="field-error" data-for="mesa-codigo"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mesa-capacidad">Capacidad de Personas (1 a 20):<span class="req-mark">*</span></label>
+        <input
+          type="number"
+          id="mesa-capacidad"
+          name="capacidad"
+          class="form-control touch-input"
+          value="4"
+          min="1"
+          max="20"
+          required
+          data-live="true"
+          data-msg-required="Ingrese la capacidad de la mesa."
+          data-msg-min="La capacidad mínima es 1 persona."
+          data-msg-max="La capacidad máxima permitida es 20 personas."
+        >
+        <div class="field-error" data-for="mesa-capacidad"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-crear-mesa');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-safari-primary">✔ Crear Mesa</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Mesas Agrupadas por Serie -->
+{% for serie, data in mesas_por_serie.items %}
+<div class="card-box" style="margin-bottom: 24px; {% if serie in 'FGH' %}border-left: 8px solid var(--safari-gold);{% else %}border-left: 8px solid var(--safari-green);{% endif %}">
+  <div class="card-box-header">
+    <div>
+      <h2 class="card-title" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        Serie {{ serie }} (Mesas {{ serie }}1 a {{ serie }}7)
+        {% if serie in 'FGH' %}
+          <span style="font-size: 0.82rem; font-weight: 800; background: var(--badge-pendiente-bg); color: var(--badge-pendiente-text); padding: 4px 12px; border-radius: 14px; border: 1px solid var(--safari-gold);">
+            TEMPORADA ALTA / ALTA AFLUENCIA
+          </span>
+        {% else %}
+          <span style="font-size: 0.82rem; font-weight: 800; background: var(--safari-green-light); color: var(--safari-green-deep); padding: 4px 12px; border-radius: 14px; border: 1px solid #B6D7B5;">
+            USO HABITUAL
+          </span>
+        {% endif %}
+      </h2>
+      <div style="font-size: 0.95rem; color: var(--text-muted); margin-top: 4px;">
+        Habilitadas: <strong>{{ data.activas }}</strong> de {{ data.total }} mesas
+      </div>
+    </div>
+
+    <!-- Botón habilitar/deshabilitar serie completa en 1 toque -->
+    <form method="post" style="display: inline;"
+          {% if data.todas_activas %}
+          data-confirm-title="¿Deshabilitar Serie {{ serie }}?"
+          data-confirm-msg="Todas las mesas de la Serie {{ serie }} quedarán deshabilitadas en el salón."
+          data-confirm-icon="warning"
+          data-confirm-btn="Sí, deshabilitar"
+          data-confirm-color="#C62828"
+          {% endif %}>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="toggle_serie">
+      {% if punto_venta %}<input type="hidden" name="pv_id" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+      <input type="hidden" name="serie" value="{{ serie }}">
+      {% if data.todas_activas %}
+        <input type="hidden" name="habilitar" value="0">
+        <button type="submit" class="btn-touch btn-danger btn-table-action">
+          Deshabilitar Serie {{ serie }} Completa
+        </button>
+      {% else %}
+        <input type="hidden" name="habilitar" value="1">
+        <button type="submit" class="btn-touch btn-success btn-table-action">
+          ⚡ Habilitar Serie {{ serie }} Completa
+        </button>
+      {% endif %}
+    </form>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 14px;">
+    {% for m in data.mesas %}
+    <div style="border: 2px solid {% if m.activa %}var(--safari-green){% else %}var(--border-color){% endif %};
+                background: {% if m.activa %}var(--safari-green-light){% else %}var(--surface-warm){% endif %};
+                border-radius: var(--radius-md);
+                padding: 14px 10px;
+                text-align: center;
+                box-shadow: var(--shadow-sm);
+                opacity: {% if m.activa %}1{% else %}0.65{% endif %};">
+      <div style="font-size: 1.55rem; font-weight: 900; color: {% if m.activa %}var(--safari-green-deep){% else %}var(--text-muted){% endif %};">
+        {{ m.numero_mesa }}
+      </div>
+      <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px; font-weight: 700;">
+        Cap: {{ m.capacidad }} pers.
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="toggle_mesa">
+        {% if punto_venta %}<input type="hidden" name="pv_id" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+        <input type="hidden" name="mesa_id" value="{{ m.id_mesa }}">
+        <button type="submit" class="btn-touch btn-table-action {% if m.activa %}btn-secondary{% else %}btn-outline{% endif %}" style="width: 100%;">
+          {% if m.activa %}Desactivar{% else %}Habilitar{% endif %}
+        </button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

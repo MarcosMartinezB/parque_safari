@@ -1,0 +1,251 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Comprobantes de Venta {{ comprobante.folio }} - Parque Safari{% endblock %}
+
+{% block content %}
+<div class="no-print" style="max-width: 580px; margin: 0 auto 24px auto;">
+  <!-- Selector de Comprobantes de Venta -->
+  <div style="background: #FFFFFF; border-radius: var(--radius-md); padding: 12px; box-shadow: var(--shadow-sm); margin-bottom: 16px; border: 1px solid var(--border-color);">
+    <div style="font-size: 0.9rem; font-weight: 800; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;">
+      🖨️ Comprobantes Generados para esta Venta:
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      {% for comp in todos_comprobantes %}
+        <a href="{% url 'ver_comprobante' comp.id_comprobante %}" class="btn-touch {% if comp.id_comprobante == comprobante.id_comprobante %}btn-safari-primary{% else %}btn-outline{% endif %}" style="padding: 10px 16px; font-size: 0.95rem;">
+          {% if comp.tipo_comprobante == 'BOLETA_INTERNA' %}
+            🧾 Boleta Cliente
+          {% elif comp.tipo_comprobante == 'PEDIDO_PAGADO' %}
+            🥤 Ticket Barra
+          {% elif comp.tipo_comprobante == 'COCINA' %}
+            👨‍🍳 Comanda Cocina
+          {% endif %}
+          {% if comp.cantidad_impresiones > 1 %} (x{{ comp.cantidad_impresiones }}){% endif %}
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; gap: 12px;">
+    <a href="{% url 'pos_venta' %}" class="btn-touch btn-safari-primary" style="flex: 1;">
+      🛒 Nueva Venta
+    </a>
+    <button type="button" id="btn-imprimir-ticket" class="btn-touch btn-primary" style="flex: 1;" onclick="window.print()" {% if venta.estado == 'ANULADA' or venta.estado == 'FUGA' %}disabled style="flex: 1; opacity: 0.5;"{% endif %}>
+      🖨️ Imprimir Este Ticket (80mm)
+    </button>
+    <a href="?reimprimir=1" class="btn-touch btn-secondary" title="Reimprimir copia">
+      🔄 Copia
+    </a>
+  </div>
+</div>
+
+<!-- Banner de Orden Anulada / Fuga -->
+<div id="banner-ticket-anulado" style="max-width: 360px; margin: 0 auto 12px auto; padding: 12px 16px; border-radius: 10px; background: #FDE8E8; border: 2px solid #C62828; color: #7F0909; font-weight: 900; text-align: center; display: {% if venta.estado == 'ANULADA' or venta.estado == 'FUGA' %}block{% else %}none{% endif %};">
+  {% if venta.estado == 'ANULADA' %}
+    ✖ ORDEN ANULADA POR ADMINISTRACIÓN{% if venta.motivo_incidencia %} ({{ venta.motivo_incidencia }}){% endif %}
+  {% elif venta.estado == 'FUGA' %}
+    🚨 RETIRO SIN PAGO (FUGA){% if venta.motivo_incidencia %} ({{ venta.motivo_incidencia }}){% endif %}
+  {% endif %}
+</div>
+
+<!-- ================= COMPROBANTE TÉRMICO FORMATEADO SEGÚN FORMATO REAL ================= -->
+<div class="printable-receipt" style="max-width: 360px; margin: 0 auto; background: #FFFFFF; padding: 20px; border: 1px dashed #000; font-family: 'Courier New', Courier, monospace; font-size: 13px; line-height: 1.35; box-shadow: var(--shadow-sm);">
+
+  {% if tipo == 'BOLETA_INTERNA' %}
+    <!-- 1. BOLETA DE VENTA AL CLIENTE (Fiel al formato real de Parque Safari) -->
+    <div style="text-align: center; margin-bottom: 12px;">
+      <img src="{% static 'img/logo_parque_safari.png' %}" alt="Logo" style="height: 55px; width: auto; margin-bottom: 4px; object-fit: contain;">
+      <div style="font-size: 16px; font-weight: 900; letter-spacing: 0.5px;">SAFARI ADVENTURE</div>
+      <div style="font-size: 12px; font-weight: bold;">SAFARI ADVENTURE SAC</div>
+      <div style="font-size: 12px;">RFC: 76.041.631-2</div>
+      <div style="font-size: 10px; margin-top: 4px; line-height: 1.2;">
+        CAMINO PUNTA DE CORTEZ N||4220 PARCELA N||38 LOTE B (RUTA H-30) RANCAGUA LIBERTADOR GENERAL BERNARDO OHIGGINS CHILE CP 28200
+      </div>
+      <div style="font-size: 10px; margin-top: 4px; border-top: 1px dashed #000; padding-top: 4px;">
+        LUGAR DE EXPEDICION:<br>
+        CAMINO PUNTA DE CORTEZ N||4220 PARCELA N||38 LOTE B (RUTA H-30) RANCAGUA
+      </div>
+      {% if es_reimpresion %}
+      <div style="font-weight: 900; font-size: 13px; margin-top: 6px; color: #CF0202;">
+        *** COPIA / REIMPRESION (x{{ comprobante.cantidad_impresiones }}) ***
+      </div>
+      {% endif %}
+    </div>
+
+    <div style="border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 6px 0; margin-bottom: 8px;">
+      <div><strong>FOLIO:</strong> {{ datos.folio }}</div>
+      <div><strong>FECHA:</strong> {{ datos.fecha_hora }}</div>
+      <div><strong>ORDEN:</strong> {{ datos.orden }}</div>
+      {% if datos.punto_venta %}<div><strong>LOCAL:</strong> {{ datos.punto_venta }}</div>{% endif %}
+      <div><strong>CAJERO:</strong> {{ datos.cajero }}</div>
+      <div><strong>PAGO:</strong> {{ datos.medio_pago }}</div>
+      {% if datos.trabajador_consumidor %}
+      <div style="font-weight: bold; background: #eee; padding: 2px;">CONSUMO INTERNO: {{ datos.trabajador_consumidor }}</div>
+      {% endif %}
+    </div>
+
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 8px;">
+      <thead>
+        <tr style="border-bottom: 1px dashed #000; text-align: left; font-size: 11px;">
+          <th style="padding: 2px 0;">CANT.</th>
+          <th style="padding: 2px 0;">DESCRIPCION</th>
+          <th style="padding: 2px 0; text-align: right;">IMPORTE</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in datos.detalles %}
+        <tr>
+          <td style="vertical-align: top; width: 35px;">{{ item.cantidad }}.00</td>
+          <td style="vertical-align: top;">
+            {{ item.producto|upper }}
+            {% if item.observacion %}
+              <div style="font-size: 10px; font-style: italic;">* {{ item.observacion }}</div>
+            {% endif %}
+          </td>
+          <td style="vertical-align: top; text-align: right; width: 70px;">
+            ${{ item.subtotal|floatformat:0 }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div style="border-top: 1px dashed #000; padding-top: 6px; margin-bottom: 12px; font-size: 12px;">
+      <div style="display: flex; justify-content: space-between;">
+        <span>DESCUENTO:</span>
+        <span>${{ datos.descuento|default:0|floatformat:0 }}</span>
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span>CARGO:</span>
+        <span>$0</span>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 15px; font-weight: 900; border-top: 1px solid #000; margin-top: 4px; padding-top: 4px;">
+        <span>TOTAL:</span>
+        <span>${{ datos.total|floatformat:0 }}</span>
+      </div>
+    </div>
+
+    <div style="text-align: center; border-top: 1px dashed #000; padding-top: 8px; font-size: 11px;">
+      <div>GRACIAS POR SU PREFERENCIA</div>
+      <div style="font-weight: bold; margin-top: 2px;">WWW.PARQUESAFARI.CL</div>
+      <div style="font-size: 10px; margin-top: 6px; color: #555;">*** COMPROBANTE INTERNO DE VENTA ***</div>
+    </div>
+
+  {% elif tipo == 'PEDIDO_PAGADO' %}
+    <!-- 2. TICKET DE RETIRO EN BARRA (Bebidas, snacks, tickets de juegos) -->
+    <div style="text-align: center; margin-bottom: 10px;">
+      <div style="font-size: 18px; font-weight: 900; border: 2px solid #000; padding: 4px;">
+        TICKET DE BARRA / RETIRO
+      </div>
+      <div style="font-size: 12px; font-weight: bold; margin-top: 4px;">PARQUE SAFARI - PUNTO DE ENTREGA</div>
+    </div>
+
+    <div style="border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 6px 0; margin-bottom: 8px;">
+      <div><strong>FOLIO:</strong> {{ datos.folio }}</div>
+      <div><strong>FECHA:</strong> {{ datos.fecha_hora }}</div>
+      <div><strong>UBICACION:</strong> {{ datos.ubicacion }}</div>
+      <div><strong>EMISOR:</strong> {{ datos.cajero }}</div>
+    </div>
+
+    <div style="font-weight: bold; font-size: 12px; margin-bottom: 4px;">PRODUCTOS PARA DESPACHO EN BARRA:</div>
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 14px;">
+      <thead>
+        <tr style="border-bottom: 1px dashed #000; text-align: left;">
+          <th style="padding: 2px 0;">CANT.</th>
+          <th style="padding: 2px 0;">PRODUCTO / TICKET</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in datos.items %}
+        <tr>
+          <td style="font-size: 14px; font-weight: 900; width: 40px;">{{ item.cantidad }}x</td>
+          <td style="font-size: 13px; font-weight: bold;">{{ item.producto|upper }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div style="text-align: center; border-top: 1px dashed #000; padding-top: 8px; font-size: 11px;">
+      <div>Entregar al visitante en barra</div>
+    </div>
+
+  {% elif tipo == 'COCINA' %}
+    <!-- 3. COMANDA DE COCINA (Elaboración propia) -->
+    <div style="text-align: center; margin-bottom: 10px;">
+      <div style="font-size: 18px; font-weight: 900; background: #000; color: #FFF; padding: 6px;">
+        COMANDA DE COCINA
+      </div>
+      <div style="font-size: 14px; font-weight: 900; margin-top: 4px;">ORDEN: {{ datos.ubicacion }}</div>
+    </div>
+
+    <div style="border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 6px 0; margin-bottom: 8px;">
+      <div><strong>FOLIO:</strong> {{ datos.folio }}</div>
+      <div><strong>HORA INGRESO:</strong> {{ datos.fecha_hora }}</div>
+      <div><strong>CAJERO:</strong> {{ datos.cajero }}</div>
+    </div>
+
+    <div style="font-weight: bold; font-size: 13px; margin-bottom: 6px;">PREPARACIONES DE COCINA:</div>
+    <ul style="list-style: none; padding: 0;">
+      {% for item in datos.items %}
+      <li style="border-bottom: 1px dashed #000; padding: 6px 0;">
+        <div style="font-size: 15px; font-weight: 900;">
+          {{ item.cantidad }}x {{ item.producto|upper }}
+        </div>
+        {% if item.observacion %}
+        <div style="font-size: 13px; font-weight: 900; color: #000; margin-top: 2px;">
+          >> OBSERVACION: "{{ item.observacion|upper }}"
+        </div>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+
+    <div style="text-align: center; border-top: 1px solid #000; padding-top: 8px; font-size: 12px; font-weight: bold;">
+      PARQUE SAFARI - COCINA
+    </div>
+  {% endif %}
+
+</div>
+
+<script>
+  (function () {
+    let estadoVentaTicket = "{{ venta.estado|escapejs }}";
+    const API_ESTADO_URL = "{% url 'api_estado_venta' venta.id_venta %}";
+
+    if (estadoVentaTicket === 'ANULADA' || estadoVentaTicket === 'FUGA') return;
+
+    const timer = setInterval(function () {
+      fetch(API_ESTADO_URL, { headers: { 'Cache-Control': 'no-cache' } })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data && (data.estado === 'ANULADA' || data.estado === 'FUGA')) {
+            clearInterval(timer);
+            estadoVentaTicket = data.estado;
+            const banner = document.getElementById('banner-ticket-anulado');
+            if (banner) {
+              banner.style.display = 'block';
+              banner.textContent = (data.estado === 'ANULADA'
+                ? '✖ ORDEN ANULADA POR ADMINISTRACIÓN'
+                : '🚨 RETIRO SIN PAGO (FUGA)') + (data.motivo ? ' (' + data.motivo + ')' : '');
+            }
+            const btnImp = document.getElementById('btn-imprimir-ticket');
+            if (btnImp) {
+              btnImp.disabled = true;
+              btnImp.style.opacity = '0.5';
+            }
+            if (window.SafariUI) {
+              SafariUI.playChime('new');
+              SafariUI.alert({
+                title: data.estado === 'ANULADA' ? '¡Orden anulada!' : '¡Retiro sin pago registrado!',
+                text: 'La Venta #{{ venta.id_venta }} cambió a estado ' + (data.estado_display || data.estado) +
+                  (data.motivo ? '. Motivo: ' + data.motivo : '') + '.',
+                icon: 'error'
+              });
+            }
+          }
+        })
+        .catch(function () {});
+    }, 5000);
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,1111 @@
+{% extends 'base.html' %}
+
+{% block title %}Salón, Mesas y Despacho - Parque Safari{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+  <div>
+    <h1 class="page-heading">🍽️ Salón y Gestión de Mesas</h1>
+    <p class="page-subtitle">
+      Monitoreo táctil de ocupación, unificación para grupos grandes, traslados y despacho de pedidos listos.
+    </p>
+  </div>
+  <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+    <span style="font-size: 0.92rem; font-weight: 800; color: var(--safari-green-deep); background: var(--safari-green-light); border: 1.5px solid #B6D7B5; padding: 10px 14px; border-radius: 22px;">
+      ● En línea (5s)
+    </span>
+    <button type="button" class="btn-touch btn-outline" data-sound-toggle="true" onclick="SafariUI.toggleSound(this);">
+      🔊 Sonido: ON
+    </button>
+    <button type="button" class="btn-touch btn-safari-primary" onclick="SafariUI.openModal('modal-unificar-mesas');">
+      🔗 Unificar Mesas
+    </button>
+    <button type="button" class="btn-touch btn-secondary" onclick="location.reload();">
+      🔄 Actualizar Estado
+    </button>
+  </div>
+</div>
+
+{% if user.is_superuser or user.rol.nombre_rol == 'Administrador' %}
+  {% if puntos_venta|length > 1 %}
+  <div class="card-box" style="margin-bottom: 22px; padding: 14px 20px;">
+    <span style="font-weight: 800; color: var(--safari-dark); margin-right: 12px;">🏪 Local:</span>
+    {% for pv in puntos_venta %}
+      <a href="?pv={{ pv.id_punto_venta }}" class="btn-touch btn-table-action {% if punto_venta and punto_venta.id_punto_venta == pv.id_punto_venta %}btn-safari-primary{% else %}btn-outline{% endif %}" style="margin-right: 8px;">
+        {{ pv.nombre }}
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endif %}
+
+<!-- ================= SECCIÓN 1: PEDIDOS PREPARADOS LISTOS PARA ENTREGA ================= -->
+<div class="card-box" style="border-left: 8px solid var(--safari-green); margin-bottom: 28px;">
+  <div class="card-box-header">
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+      <h2 class="card-title" style="color: var(--safari-green-deep);">🔔 Pedidos Listos en Cocina para Despacho</h2>
+      <span class="kitchen-card-badge badge-preparado-card">{{ pedidos_listos|length }} LISTOS</span>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px;">
+    {% for p in pedidos_listos %}
+    <div style="border: 2px solid var(--safari-green); border-radius: var(--radius-md); padding: 18px; background: var(--safari-green-light); display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--shadow-sm);">
+      <div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px; flex-wrap: wrap;">
+          <strong style="font-size: 1.25rem; color: var(--safari-dark);">Orden #{{ p.id_pedido }}</strong>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            {% if p.es_adicion %}<span class="kitchen-card-badge badge-adicion-card" style="font-size: 0.72rem; padding: 3px 8px;">➕ ADICIÓN</span>{% endif %}
+            <span class="kitchen-timer-badge live-timer" data-start="{{ p.fecha_registro|date:'c' }}" style="font-size: 0.84rem; padding: 3px 8px;">⏱️ 00:00</span>
+          </div>
+        </div>
+
+        <div style="background: #FFFFFF; padding: 10px 14px; border-radius: 8px; border: 1px solid #B6D7B5; font-weight: 800; color: var(--safari-green-deep); margin-bottom: 12px; font-size: 1.08rem;">
+          {% with asig=p.asignacion_activa %}
+            {% if asig %}
+              🍽️ Destino: <strong>MESA {{ asig.mesa.codigo_grupo }}</strong>
+            {% else %}
+              ⚡ Destino: <strong>Retiro en Barra</strong>
+            {% endif %}
+          {% endwith %}
+        </div>
+
+        <ul style="list-style: none; margin-bottom: 16px; font-size: 1.05rem;">
+          {% for d in p.items_cocina %}
+          <li style="padding: 4px 0; font-weight: 800;">• {{ d.cantidad }}x {{ d.producto.nombre }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <form method="post" action="{% url 'marcar_entregado' p.id_pedido %}" data-validate="true">
+        {% csrf_token %}
+        <button type="submit" class="btn-touch btn-success btn-touch-lg" style="width: 100%;">
+          ✔ Confirmar Entrega del Pedido
+        </button>
+      </form>
+    </div>
+    {% empty %}
+    <p style="color: var(--text-muted); font-size: 1.05rem; font-style: italic; padding: 14px;">
+      No hay pedidos pendientes de despacho en este momento.
+    </p>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ================= SECCIÓN 1B: PEDIDOS EN PREPARACIÓN EN COCINA ================= -->
+<div class="card-box" style="border-left: 8px solid #1976D2; margin-bottom: 28px;">
+  <div class="card-box-header">
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+      <h2 class="card-title" style="color: #0D47A1;">🔥 Pedidos en Preparación en Cocina</h2>
+      <span class="kitchen-card-badge badge-preparando-card">{{ pedidos_preparando|length }} PREPARANDO</span>
+    </div>
+  </div>
+
+  {% if pedidos_preparando %}
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px;">
+    {% for p in pedidos_preparando %}
+    <div style="border: 2px solid #1976D2; border-radius: var(--radius-md); padding: 16px; background: #F4F9FF; box-shadow: var(--shadow-sm);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; flex-wrap: wrap;">
+        <strong style="font-size: 1.18rem; color: var(--safari-dark);">Orden #{{ p.id_pedido }}</strong>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          {% if p.es_adicion %}<span class="kitchen-card-badge badge-adicion-card" style="font-size: 0.72rem; padding: 3px 8px;">➕ ADICIÓN</span>{% endif %}
+          <span class="kitchen-timer-badge live-timer" data-start="{{ p.fecha_registro|date:'c' }}" style="font-size: 0.84rem; padding: 3px 8px;">⏱️ 00:00</span>
+        </div>
+      </div>
+
+      <div style="background: #FFFFFF; padding: 8px 12px; border-radius: 8px; border: 1px solid #90CAF9; font-weight: 800; color: #0D47A1; margin-bottom: 10px; font-size: 1.02rem;">
+        {% with asig=p.asignacion_activa %}
+          {% if asig %}
+            🍽️ Destino: <strong>MESA {{ asig.mesa.codigo_grupo }}</strong>
+          {% else %}
+            ⚡ Destino: <strong>Retiro en Barra</strong>
+          {% endif %}
+        {% endwith %}
+      </div>
+
+      <ul style="list-style: none; margin-bottom: 0; font-size: 0.98rem;">
+        {% for d in p.items_cocina %}
+        <li style="padding: 3px 0; font-weight: 700;">• {{ d.cantidad }}x {{ d.producto.nombre }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p style="color: var(--text-muted); font-size: 1rem; font-style: italic; padding: 6px 4px;">
+    No hay pedidos en preparación en este momento.
+  </p>
+  {% endif %}
+</div>
+
+<!-- ================= SECCIÓN 2: MAPA DE MESAS CON TIEMPO DE PERMANENCIA Y REASIGNACIÓN ================= -->
+<div class="card-box">
+  <div class="card-box-header">
+    <div>
+      <h2 class="card-title">Mapa de Ocupación y Control de Tiempos de Mesas</h2>
+      <p style="color: var(--text-muted); font-size: 0.95rem; margin-top: 4px;">
+        Toque una mesa ocupada para reasignarla o liberarla manualmente.
+      </p>
+    </div>
+    <div style="display: flex; gap: 16px; font-size: 0.95rem; font-weight: 800; flex-wrap: wrap;">
+      <span style="display: flex; align-items: center; gap: 8px;">
+        <span style="display:inline-block; width:16px; height:16px; background:var(--safari-green); border-radius:4px;"></span> Mesa Libre
+      </span>
+      <span style="display: flex; align-items: center; gap: 8px;">
+        <span style="display:inline-block; width:16px; height:16px; background:var(--safari-red); border-radius:4px;"></span> Mesa Ocupada
+      </span>
+    </div>
+  </div>
+
+  <!-- Filtros Rápidos del Mapa de Mesas -->
+  <div class="catalog-filters" style="margin-bottom: 18px;">
+    <button type="button" class="filter-chip active" onclick="filtrarMesasSalon('TODAS', this)">
+      Todas ({{ total_mesas }})
+    </button>
+    <button type="button" class="filter-chip" onclick="filtrarMesasSalon('LIBRES', this)">
+      🟢 Libres ({{ mesas_libres_count }})
+    </button>
+    <button type="button" class="filter-chip" onclick="filtrarMesasSalon('OCUPADAS', this)">
+      🔴 Ocupadas ({{ mesas_ocupadas_count }})
+    </button>
+    <button type="button" class="filter-chip" onclick="filtrarMesasSalon('UNIDAS', this)">
+      🔗 Unidas ({{ mesas_unidas_count }})
+    </button>
+  </div>
+
+  <div id="salon-mesas-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 16px;">
+    {% for item in mesas_info %}
+    <div class="mesa-map-card"
+         data-ocupada="{% if item.ocupada %}1{% else %}0{% endif %}"
+         data-unida="{% if item.es_secundaria or item.tiene_unidas %}1{% else %}0{% endif %}"
+         style="border: 3px solid {% if item.ocupada %}var(--safari-red){% elif item.es_secundaria or item.tiene_unidas %}var(--safari-gold){% else %}var(--safari-green){% endif %};
+                background: {% if item.ocupada %}#FFF5F5{% elif item.es_secundaria or item.tiene_unidas %}#FFFDF2{% else %}var(--safari-green-light){% endif %};
+                border-radius: var(--radius-md);
+                padding: 16px 12px;
+                text-align: center;
+                box-shadow: var(--shadow-sm);
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                min-height: 205px;">
+      <div>
+        <div style="font-size: {% if item.tiene_unidas %}1.45rem{% else %}2rem{% endif %}; font-weight: 900; color: {% if item.ocupada %}var(--safari-red){% else %}var(--safari-green-deep){% endif %}; line-height: 1.15;">
+          {% if item.tiene_unidas %}{{ item.codigo_grupo }}{% else %}{{ item.mesa.numero_mesa }}{% endif %}
+        </div>
+        <div style="font-size: 0.86rem; color: var(--text-muted); font-weight: 700; margin-top: 4px;">
+          {% if item.tiene_unidas %}
+            Cap. grupo: {{ item.capacidad_total }} pers. ({{ item.mesa.capacidad }} base)
+          {% else %}
+            Cap: {{ item.mesa.capacidad }} personas
+          {% endif %}
+        </div>
+
+        {% if item.es_secundaria %}
+          <div style="background: var(--badge-pendiente-bg); color: var(--badge-pendiente-text); border: 1px solid var(--safari-gold); padding: 5px 8px; border-radius: 6px; font-size: 0.82rem; font-weight: 800; margin-top: 8px;">
+            🔗 UNIDA A MESA {{ item.mesa_principal.numero_mesa }}
+          </div>
+          {% if item.ocupada %}
+            <div style="font-size: 0.88rem; font-weight: 900; color: var(--safari-red); margin-top: 6px;">
+              OCUPADA (Grupo · {{ item.minutos_ocupada }} min)
+            </div>
+          {% else %}
+            <div style="font-size: 0.9rem; font-weight: 800; color: var(--badge-pendiente-text); margin-top: 6px;">
+              UNIDA (Libre)
+            </div>
+          {% endif %}
+        {% elif item.ocupada %}
+          {% if item.tiene_unidas %}
+            <div style="background: var(--badge-pendiente-bg); color: var(--badge-pendiente-text); border: 1px solid var(--safari-gold); padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 800; margin-top: 6px;">
+              🔗 Grupo de {{ item.cantidad_unidas|add:1 }} mesas
+            </div>
+          {% endif %}
+          <div style="font-size: 0.95rem; font-weight: 900; color: var(--safari-red); margin-top: 6px;">
+            OCUPADA
+          </div>
+          <div class="live-timer" data-start="{{ item.fecha_asignacion_iso }}" data-threshold="false" style="background: #FDE8E8; color: var(--safari-red); border: 1px solid #F5B5B5; padding: 5px 8px; border-radius: 6px; font-size: 0.86rem; font-weight: 900; margin-top: 6px;">
+            ⏱️ {{ item.minutos_ocupada }}:00
+          </div>
+          {% if item.estado_pedido == 'PREPARADO' %}
+            <div style="background: var(--safari-green-light); color: var(--safari-green-deep); border: 1px solid #B6D7B5; padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 900; margin-top: 6px;">
+              🟢 ¡Listo en cocina!
+            </div>
+          {% elif item.estado_pedido == 'EN_PREPARACION' %}
+            <div style="background: #E3F2FD; color: #0D47A1; border: 1px solid #1976D2; padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 900; margin-top: 6px;">
+              🔥 En preparación
+            </div>
+          {% elif item.estado_pedido == 'PENDIENTE' %}
+            <div style="background: var(--badge-pendiente-bg); color: var(--badge-pendiente-text); border: 1px solid var(--safari-gold); padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 900; margin-top: 6px;">
+              🟡 Pendiente en cocina
+            </div>
+          {% elif item.estado_pedido == 'ENTREGADO' %}
+            <div style="background: #EDF7ED; color: #1E4620; border: 1px solid #A5D6A7; padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 900; margin-top: 6px;">
+              🍽️ Entregado (en mesa)
+            </div>
+          {% else %}
+            <div style="background: #F1F3F5; color: var(--text-muted); border: 1px solid var(--border-color); padding: 4px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 800; margin-top: 6px;">
+              ⚪ Solo barra / sin cocina
+            </div>
+          {% endif %}
+          {% if item.venta %}
+            {% if item.venta.estado == 'REGISTRADA' %}
+              <div style="background: var(--safari-green-light); color: var(--safari-green-deep); border: 1px solid #B6D7B5; padding: 4px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 900; margin-top: 5px;">
+                💳 Pagada (${{ item.venta.total|floatformat:0 }})
+              </div>
+            {% elif item.venta.estado == 'CUENTA_SOLICITADA' %}
+              <div style="background: #FFF3D4; color: #8C5300; border: 1px solid var(--safari-gold); padding: 4px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 900; margin-top: 5px;">
+                🧾 Cuenta solicitada (${{ item.venta.total|floatformat:0 }})
+              </div>
+            {% else %}
+              <div style="background: #E3F2FD; color: #0D47A1; border: 1px solid #90CAF9; padding: 4px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 900; margin-top: 5px;">
+                📋 Cuenta abierta (${{ item.venta.total|floatformat:0 }})
+              </div>
+            {% endif %}
+          {% endif %}
+          <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 4px; font-weight: 700;">
+            Venta #{{ item.asignacion.venta_id }}
+          </div>
+        {% else %}
+          {% if item.tiene_unidas %}
+            <div style="background: var(--badge-pendiente-bg); color: var(--badge-pendiente-text); border: 1px solid var(--safari-gold); padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: 800; margin-top: 8px;">
+              🔗 Grupo de {{ item.cantidad_unidas|add:1 }} mesas
+            </div>
+          {% endif %}
+          <div style="font-size: 1rem; font-weight: 900; color: var(--safari-green-deep); margin-top: 10px;">
+            DISPONIBLE
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Acciones de Mesa (Uniformes) -->
+      <div class="mesa-actions-stack">
+        {% if item.es_secundaria or item.tiene_unidas %}
+        <form method="post" action="{% url 'separar_mesas' item.mesa.id_mesa %}" data-validate="true"
+              data-confirm-title="¿Separar mesas?"
+              data-confirm-msg="¿Confirma separar las mesas del grupo {{ item.codigo_grupo }}?"
+              data-confirm-icon="question"
+              data-confirm-btn="Sí, separar"
+              data-confirm-color="#9C670A">
+          {% csrf_token %}
+          {% if punto_venta %}<input type="hidden" name="next_pv" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+          <button type="submit" class="btn-touch btn-outline">
+            ✂️ {% if item.es_secundaria %}Separar Mesa{% else %}Separar Grupo{% endif %}
+          </button>
+        </form>
+        {% endif %}
+
+        {% if not item.ocupada and not item.es_secundaria %}
+        <button type="button" class="btn-touch btn-primary" onclick="abrirModalTomarPedido('{{ item.mesa.id_mesa }}', '{{ item.codigo_grupo|escapejs }}', false)">
+          📝 Tomar Pedido
+        </button>
+        {% endif %}
+
+        {% if item.ocupada and not item.es_secundaria %}
+        <button type="button" class="btn-touch btn-outline" onclick="abrirModalCuentaMesa('{{ item.asignacion.venta_id }}')">
+          👁️ Ver Cuenta
+        </button>
+        {% if item.venta and item.venta.estado != 'REGISTRADA' %}
+        <button type="button" class="btn-touch btn-primary" onclick="abrirModalTomarPedido('{{ item.mesa.id_mesa }}', '{{ item.codigo_grupo|escapejs }}', true)">
+          ➕ Agregar Extras
+        </button>
+        {% endif %}
+        <button type="button" class="btn-touch btn-safari-primary" onclick="abrirModalReasignar('{{ item.asignacion.id_asignacion }}', '{{ item.codigo_grupo|escapejs }}', '{{ item.asignacion.venta_id }}')">
+          🔀 Reasignar
+        </button>
+        {% if not item.venta or item.venta.estado == 'REGISTRADA' %}
+        <form method="post" action="{% url 'liberar_mesa_manual' item.mesa.id_mesa %}" data-validate="true"
+              data-confirm-title="¿Liberar Mesa {{ item.codigo_grupo }}?"
+              data-confirm-msg="¿Confirma que los visitantes se retiraron de la Mesa {{ item.codigo_grupo }} y desea dejarla disponible?"
+              data-confirm-icon="question"
+              data-confirm-btn="Sí, liberar mesa"
+              data-confirm-color="#2E4A2D">
+          {% csrf_token %}
+          {% if punto_venta %}<input type="hidden" name="next_pv" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+          <button type="submit" class="btn-touch btn-danger">
+            🔓 Liberar Mesa
+          </button>
+        </form>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Modal Reasignación de Mesa -->
+<div id="modal-reasignar" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-reasignar">
+  <div class="modal-dialog" style="max-width: 480px;">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-reasignar">Trasladar Pedido a Otra Mesa</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-reasignar');">&times;</button>
+    </div>
+    <form method="post" action="{% url 'reasignar_mesa' %}" data-validate="true" id="form-reasignar-mesa">
+      {% csrf_token %}
+      <input type="hidden" name="asignacion_id" id="reasignar-asig-id">
+      {% if punto_venta %}<input type="hidden" name="next_pv" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+      <div style="background: var(--surface-warm); padding: 14px; border-radius: var(--radius-md); margin-bottom: 16px; border: 1.5px solid var(--border-color);">
+        <p>Mesa Actual: <strong id="reasignar-mesa-origen" style="font-size: 1.2rem; color: var(--safari-red);"></strong></p>
+        <p>Venta Asociada: <strong id="reasignar-venta-id"></strong></p>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="select-nueva-mesa">Seleccione la Nueva Mesa Destino:<span class="req-mark">*</span></label>
+        <select id="select-nueva-mesa" name="nueva_mesa_id" class="form-control touch-input" required style="font-size: 1.12rem; font-weight: 800;" data-msg-required="Debe seleccionar una mesa libre de destino.">
+          <option value="">-- Seleccionar Mesa Libre --</option>
+          {% for m in mesas_libres %}
+            <option value="{{ m.id_mesa }}">Mesa {{ m.numero_mesa }} (Capacidad: {{ m.capacidad }} pers.)</option>
+          {% endfor %}
+        </select>
+        <div class="field-error" data-for="select-nueva-mesa"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-reasignar');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-safari-primary">✔ Confirmar Traslado</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Unificar Mesas para Grupos Grandes -->
+<div id="modal-unificar-mesas" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-unificar">
+  <div class="modal-dialog" style="max-width: 560px;">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-unificar">🔗 Unificar Mesas para Grupos Grandes</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-unificar-mesas');">&times;</button>
+    </div>
+    <form method="post" action="{% url 'unificar_mesas' %}" data-validate="true" id="form-unificar-mesas">
+      {% csrf_token %}
+      {% if punto_venta %}<input type="hidden" name="next_pv" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+
+      <div class="form-group">
+        <label class="form-label" for="unificar-principal">1. Mesa Principal (encabezará la atención):<span class="req-mark">*</span></label>
+        <select id="unificar-principal" name="mesa_principal_id" class="form-control touch-input" required data-msg-required="Seleccione la mesa principal." onchange="actualizarOpcionesUnificacion()">
+          <option value="">-- Seleccionar Mesa Principal --</option>
+          {% for m in mesas_principales_candidatas %}
+            <option value="{{ m.id_mesa }}" data-cap="{{ m.capacidad_total }}">
+              Mesa {{ m.codigo_grupo }} ({% if m.esta_ocupada %}Ocupada · {% else %}Libre · {% endif %}{{ m.capacidad_total }} pers.)
+            </option>
+          {% endfor %}
+        </select>
+        <div class="field-error" data-for="unificar-principal"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">2. Seleccione las Mesas Libres Adicionales a Unir (máx. 6 en total):<span class="req-mark">*</span></label>
+        <div id="lista-mesas-secundarias" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 8px; max-height: 220px; overflow-y: auto; padding: 8px; background: var(--surface-warm); border-radius: var(--radius-md); border: 1.5px solid var(--border-color);">
+          {% for m in mesas_libres %}
+            <label class="filter-chip mesa-sec-chip" data-mesa-id="{{ m.id_mesa }}" data-cap="{{ m.capacidad }}" style="display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 8px; cursor: pointer;">
+              <input type="checkbox" name="mesas_secundarias" value="{{ m.id_mesa }}" onchange="actualizarResumenUnificacion()">
+              <span>{{ m.numero_mesa }} ({{ m.capacidad }}p)</span>
+            </label>
+          {% empty %}
+            <span style="grid-column: 1 / -1; color: var(--text-muted); padding: 8px;">No hay otras mesas libres disponibles para unir.</span>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div id="resumen-unificacion" style="background: var(--safari-green-light); border-left: 6px solid var(--safari-green); padding: 10px 14px; border-radius: var(--radius-sm); font-weight: 800; color: var(--safari-green-deep); margin-bottom: 16px; display: none;"></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-unificar-mesas');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-safari-primary">✔ Confirmar Unificación</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{{ cuentas_salon_dict|json_script:"cuentas-salon-data" }}
+
+<!-- Modal Tomar Pedido / Agregar Extras en Mesa (Mesero) -->
+<div id="modal-pedido-mesero" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-pedido-mesero">
+  <div class="modal-dialog" style="max-width: 860px;">
+    <div class="card-box-header">
+      <div>
+        <h3 class="card-title" id="titulo-modal-pedido-mesero">📝 Tomar Pedido en Mesa</h3>
+        <div id="subtitulo-pedido-mesero" style="font-size: 0.92rem; color: var(--text-muted); font-weight: 700;"></div>
+      </div>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-pedido-mesero');">&times;</button>
+    </div>
+
+    <div class="catalog-filters" style="margin-bottom: 12px;">
+      <button type="button" class="filter-chip salon-cat-chip active" onclick="filtrarCatSalon('TODOS', this)">Todos ({{ productos_salon|length }})</button>
+      {% if salon_tiene_cocina %}
+      <button type="button" class="filter-chip salon-cat-chip" onclick="filtrarCatSalon('ELABORACION_PROPIA', this)">👨‍🍳 Cocina</button>
+      {% endif %}
+      {% if salon_tiene_terminados %}
+      <button type="button" class="filter-chip salon-cat-chip" onclick="filtrarCatSalon('TERMINADO', this)">🥤 Bebidas y Snacks</button>
+      {% endif %}
+      {% if salon_tiene_tickets %}
+      <button type="button" class="filter-chip salon-cat-chip" onclick="filtrarCatSalon('TICKET_ACTIVIDAD', this)">🎟️ Tickets</button>
+      {% endif %}
+      <div style="flex: 1; min-width: 180px;">
+        <input type="search" id="buscador-salon-prod" class="form-control touch-input" maxlength="60" placeholder="🔍 Buscar plato o bebida..." oninput="aplicarFiltrosSalonProd()">
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start;">
+      <div id="salon-prod-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-height: 330px; overflow-y: auto; padding: 4px;">
+        {% for p in productos_salon %}
+        <div class="product-touch-card salon-prod-card"
+             style="min-height: 108px; padding: 10px;"
+             data-id="{{ p.id_producto }}"
+             data-nombre="{{ p.nombre }}"
+             data-precio="{{ p.precio }}"
+             data-tipo="{{ p.tipo_producto }}"
+             onclick="agregarProductoSalon(this)">
+          <div>
+            <span class="product-card-badge {% if p.tipo_producto == 'ELABORACION_PROPIA' %}badge-cocina{% elif p.tipo_producto == 'TERMINADO' %}badge-terminado{% else %}badge-ticket{% endif %}" style="font-size: 0.7rem;">
+              {% if p.tipo_producto == 'ELABORACION_PROPIA' %}👨‍🍳 Cocina{% elif p.tipo_producto == 'TERMINADO' %}🥤 Barra{% else %}🎟️ Ticket{% endif %}
+            </span>
+            <div class="product-card-title" style="font-size: 0.96rem;">{{ p.nombre }}</div>
+          </div>
+          <div class="product-card-price" style="font-size: 1.15rem;">${{ p.precio|floatformat:0 }}</div>
+        </div>
+        {% empty %}
+        <p style="grid-column: 1 / -1; color: var(--text-muted); padding: 16px;">No hay productos habilitados en este local.</p>
+        {% endfor %}
+      </div>
+
+      <div style="background: var(--surface-warm); border: 1.5px solid var(--border-strong); border-radius: var(--radius-md); padding: 12px;">
+        <div style="font-weight: 900; font-size: 1rem; margin-bottom: 8px; color: var(--safari-dark);">
+          🛒 Orden para esta Mesa (<span id="salon-cart-count">0</span> ítems)
+        </div>
+        <div id="salon-cart-items" style="max-height: 230px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;"></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1.5px solid var(--border-color); padding-top: 8px; font-weight: 900; font-size: 1.15rem;">
+          <span>Total Orden:</span>
+          <span id="salon-cart-total" style="color: var(--safari-green-deep);">$0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions" style="justify-content: space-between;">
+      <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-pedido-mesero');">Cancelar</button>
+      <button type="button" id="btn-enviar-pedido-mesero" class="btn-touch btn-safari-primary" onclick="enviarPedidoMesero()">✔ Enviar Orden a Cocina / Mesa</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Ver Cuenta, Cancelar Comanda en Preparación, Solicitar Cuenta o Registrar Fuga -->
+<div id="modal-cuenta-mesa" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-cuenta-mesa">
+  <div class="modal-dialog" style="max-width: 680px;">
+    <div class="card-box-header">
+      <div>
+        <h3 class="card-title" id="titulo-modal-cuenta-mesa">Cuenta de Mesa</h3>
+        <div id="cuenta-mesa-subtitulo" style="font-size: 0.92rem; color: var(--text-muted); font-weight: 700;"></div>
+      </div>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-cuenta-mesa');">&times;</button>
+    </div>
+
+    <div id="cuenta-mesa-estado-banner" style="padding: 10px 14px; border-radius: var(--radius-sm); font-weight: 900; margin-bottom: 12px;"></div>
+
+    <div style="margin-bottom: 14px;">
+      <div style="font-size: 0.9rem; font-weight: 900; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Detalle de Consumo</div>
+      <div id="cuenta-mesa-detalles" style="background: var(--surface-warm); border: 1.5px solid var(--border-color); border-radius: var(--radius-md); padding: 10px 12px; max-height: 200px; overflow-y: auto;"></div>
+    </div>
+
+    <div style="margin-bottom: 14px;">
+      <div style="font-size: 0.9rem; font-weight: 900; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Comandas en Cocina</div>
+      <div id="cuenta-mesa-pedidos" style="display: flex; flex-direction: column; gap: 8px; max-height: 170px; overflow-y: auto;"></div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; background: var(--safari-green-light); padding: 12px 16px; border-radius: var(--radius-md); border-left: 6px solid var(--safari-green); margin-bottom: 14px;">
+      <strong style="font-size: 1.1rem; color: var(--safari-dark);">TOTAL VIGENTE DE LA MESA:</strong>
+      <strong id="cuenta-mesa-total" style="font-size: 1.5rem; color: var(--safari-green-deep);">$0</strong>
+    </div>
+
+    <div id="cuenta-mesa-acciones" class="modal-actions" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;"></div>
+  </div>
+</div>
+
+<!-- Formularios ocultos para acciones POST auditadas de Cuenta -->
+<form method="post" id="form-solicitar-cuenta-mesa" action="" style="display: none;">
+  {% csrf_token %}
+  {% if punto_venta %}<input type="hidden" name="next_pv" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+</form>
+<form method="post" id="form-cancelar-pedido-cocina" action="" style="display: none;">
+  {% csrf_token %}
+  <input type="hidden" name="motivo" id="input-motivo-cancelar-pedido" value="">
+  {% if punto_venta %}<input type="hidden" name="next_pv" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+</form>
+<form method="post" id="form-registrar-fuga-mesa" action="" style="display: none;">
+  {% csrf_token %}
+  <input type="hidden" name="motivo" id="input-motivo-fuga-mesa" value="">
+  {% if punto_venta %}<input type="hidden" name="next_pv" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+</form>
+
+<script>
+  function abrirModalReasignar(asigId, mesaNombre, ventaId) {
+    document.getElementById('reasignar-asig-id').value = asigId;
+    document.getElementById('reasignar-mesa-origen').innerText = mesaNombre;
+    document.getElementById('reasignar-venta-id').innerText = '#' + ventaId;
+    SafariUI.openModal('modal-reasignar');
+  }
+
+  function actualizarOpcionesUnificacion() {
+    const sel = document.getElementById('unificar-principal');
+    const principalId = sel ? sel.value : '';
+    document.querySelectorAll('#lista-mesas-secundarias .mesa-sec-chip').forEach(chip => {
+      const inp = chip.querySelector('input[type="checkbox"]');
+      if (chip.dataset.mesaId === principalId && principalId !== '') {
+        inp.checked = false;
+        chip.style.display = 'none';
+      } else {
+        chip.style.display = 'flex';
+      }
+    });
+    actualizarResumenUnificacion();
+  }
+
+  function actualizarResumenUnificacion() {
+    const sel = document.getElementById('unificar-principal');
+    const box = document.getElementById('resumen-unificacion');
+    if (!sel || !box) return;
+    const opt = sel.options[sel.selectedIndex];
+    const capBase = opt && opt.dataset.cap ? parseInt(opt.dataset.cap, 10) : 0;
+    let capExtra = 0;
+    let countExtra = 0;
+    document.querySelectorAll('#lista-mesas-secundarias input[type="checkbox"]:checked').forEach(cb => {
+      const chip = cb.closest('.mesa-sec-chip');
+      capExtra += parseInt(chip.dataset.cap || '0', 10);
+      countExtra += 1;
+    });
+    if (sel.value && countExtra > 0) {
+      box.style.display = 'block';
+      box.textContent = '👥 Grupo unificado: +' + countExtra + ' mesa(s) adicional(es) · Capacidad total: ' + (capBase + capExtra) + ' personas.';
+    } else {
+      box.style.display = 'none';
+    }
+  }
+
+  function filtrarMesasSalon(filtro, btn) {
+    document.querySelectorAll('.catalog-filters .filter-chip').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    document.querySelectorAll('.mesa-map-card').forEach(card => {
+      const ocup = card.dataset.ocupada === '1';
+      const unida = card.dataset.unida === '1';
+      let show = true;
+      if (filtro === 'LIBRES') show = !ocup;
+      else if (filtro === 'OCUPADAS') show = ocup;
+      else if (filtro === 'UNIDAS') show = unida;
+      card.style.display = show ? 'flex' : 'none';
+    });
+  }
+
+  let listosActualesIds = [{% for p in pedidos_listos %}{{ p.id_pedido }}{% if not forloop.last %}, {% endif %}{% endfor %}];
+  let listosActualesSig = [{% for p in pedidos_listos %}"{{ p.id_pedido }}:{% with asig=p.asignacion_activa %}{% if asig %}MESA {{ asig.mesa.codigo_grupo|escapejs }}{% else %}Retiro en Barra{% endif %}{% endwith %}"{% if not forloop.last %}, {% endif %}{% endfor %}];
+  let preparandoActualesIds = [{% for p in pedidos_preparando %}{{ p.id_pedido }}{% if not forloop.last %}, {% endif %}{% endfor %}];
+  let preparandoActualesSig = [{% for p in pedidos_preparando %}"{{ p.id_pedido }}:{% with asig=p.asignacion_activa %}{% if asig %}MESA {{ asig.mesa.codigo_grupo|escapejs }}{% else %}Retiro en Barra{% endif %}{% endwith %}"{% if not forloop.last %}, {% endif %}{% endfor %}];
+  let pendientesActualesIds = [{% for pid in pedidos_pendientes_ids %}{{ pid }}{% if not forloop.last %}, {% endif %}{% endfor %}];
+  let ocupadasActualesIds = [{% for item in mesas_info %}{% if item.ocupada %}{{ item.mesa.id_mesa }},{% endif %}{% endfor %}];
+  let unidasActualSig = '{% for item in mesas_info %}{% if item.es_secundaria %}{{ item.mesa.id_mesa }}:{{ item.mesa_principal.id_mesa }},{% endif %}{% endfor %}'.replace(/,$/, '');
+  let cuentasSalonSig = [{% for item in mesas_info %}{% if item.ocupada and not item.es_secundaria and item.venta %}"{{ item.venta.id_venta }}:{{ item.venta.estado }}:{{ item.venta.total|floatformat:0 }}",{% endif %}{% endfor %}];
+  let ventasActivasSalonIds = [{% for item in mesas_info %}{% if item.ocupada and not item.es_secundaria and item.asignacion %}{{ item.asignacion.venta_id }},{% endif %}{% endfor %}];
+  let recargaSalonPendiente = false;
+  let alertaAnulacionSalonAbierta = false;
+
+  const API_SALON_URL = "{% url 'api_salon_estado' %}{% if punto_venta %}?pv={{ punto_venta.id_punto_venta }}{% endif %}";
+  const CSRF_SALON = "{{ csrf_token }}";
+
+  let cuentasSalonData = {};
+  try {
+    const rawCuentas = document.getElementById('cuentas-salon-data');
+    if (rawCuentas) cuentasSalonData = JSON.parse(rawCuentas.textContent || '{}');
+  } catch (e) {}
+
+  // ==================== TOMAR PEDIDO Y EXTRAS EN MESA ====================
+  let salonMesaTargetId = null;
+  let salonMesaTargetNombre = '';
+  let salonEsAdicion = false;
+  let salonCatActual = 'TODOS';
+  let salonCarrito = [];
+
+  function abrirModalTomarPedido(mesaId, mesaNombre, esExtras) {
+    salonMesaTargetId = mesaId;
+    salonMesaTargetNombre = mesaNombre;
+    salonEsAdicion = Boolean(esExtras);
+    salonCarrito = [];
+    document.getElementById('titulo-modal-pedido-mesero').textContent =
+      (salonEsAdicion ? '➕ Agregar Extras — Mesa ' : '📝 Tomar Pedido — Mesa ') + mesaNombre;
+    document.getElementById('subtitulo-pedido-mesero').textContent = salonEsAdicion
+      ? 'Los platos nuevos se enviarán como comanda adicional a cocina y se sumarán a la misma cuenta.'
+      : 'La comanda pasará a Cocina y quedará como Cuenta Abierta para cobrar luego en Caja.';
+    const busc = document.getElementById('buscador-salon-prod');
+    if (busc) busc.value = '';
+    salonCatActual = 'TODOS';
+    document.querySelectorAll('.salon-cat-chip').forEach((b, idx) => b.classList.toggle('active', idx === 0));
+    aplicarFiltrosSalonProd();
+    renderizarCarritoSalon();
+    SafariUI.openModal('modal-pedido-mesero');
+  }
+
+  function filtrarCatSalon(tipo, btn) {
+    salonCatActual = tipo;
+    document.querySelectorAll('.salon-cat-chip').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    aplicarFiltrosSalonProd();
+  }
+
+  function aplicarFiltrosSalonProd() {
+    const q = ((document.getElementById('buscador-salon-prod') || {}).value || '').toLowerCase().trim();
+    document.querySelectorAll('.salon-prod-card').forEach(card => {
+      const okCat = (salonCatActual === 'TODOS' || card.dataset.tipo === salonCatActual);
+      const okTxt = (!q || (card.dataset.nombre || '').toLowerCase().includes(q));
+      card.style.display = (okCat && okTxt) ? 'flex' : 'none';
+    });
+  }
+
+  function agregarProductoSalon(card) {
+    const id = parseInt(card.dataset.id, 10);
+    const nombre = card.dataset.nombre;
+    const precio = parseFloat(card.dataset.precio);
+    const tipo = card.dataset.tipo;
+    const ex = salonCarrito.find(i => i.id === id);
+    if (ex) ex.cantidad += 1;
+    else salonCarrito.push({ id: id, nombre: nombre, precio: precio, tipo: tipo, cantidad: 1, observacion: '' });
+    renderizarCarritoSalon();
+  }
+
+  function editarNotaSalon(idx) {
+    const item = salonCarrito[idx];
+    if (!item || item.tipo !== 'ELABORACION_PROPIA') return;
+    SafariUI.promptMotivo({
+      title: 'Nota para cocina (' + item.nombre + ')',
+      text: 'Indique preparación especial (ej: Sin cebolla, bien cocido).',
+      placeholder: 'Detalle culinario...',
+      minLength: 2,
+      maxLength: 180,
+      confirmButtonText: 'Guardar Nota',
+      confirmButtonColor: '#2E4A2D'
+    }).then(txt => {
+      if (txt !== null) {
+        salonCarrito[idx].observacion = txt;
+        renderizarCarritoSalon();
+      }
+    });
+  }
+
+  function renderizarCarritoSalon() {
+    const wrap = document.getElementById('salon-cart-items');
+    const countEl = document.getElementById('salon-cart-count');
+    const totalEl = document.getElementById('salon-cart-total');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+
+    const totalItems = salonCarrito.reduce((a, b) => a + b.cantidad, 0);
+    if (countEl) countEl.textContent = String(totalItems);
+
+    if (salonCarrito.length === 0) {
+      const p = document.createElement('p');
+      p.style.cssText = 'color: var(--text-muted); font-size: 0.92rem; font-style: italic; text-align: center; padding: 18px 8px;';
+      p.textContent = 'Toque productos de la izquierda para armar la orden.';
+      wrap.appendChild(p);
+      if (totalEl) totalEl.textContent = '$0';
+      return;
+    }
+
+    let total = 0;
+    salonCarrito.forEach((item, idx) => {
+      total += item.precio * item.cantidad;
+      const row = document.createElement('div');
+      row.style.cssText = 'background: #FFFFFF; border: 1px solid var(--border-color); border-radius: 8px; padding: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px;';
+
+      const left = document.createElement('div');
+      left.style.flex = '1';
+      const nm = document.createElement('div');
+      nm.style.cssText = 'font-weight: 800; font-size: 0.92rem;';
+      nm.textContent = item.cantidad + 'x ' + item.nombre;
+      const pr = document.createElement('div');
+      pr.style.cssText = 'font-size: 0.82rem; color: var(--safari-green-deep); font-weight: 800;';
+      pr.textContent = '$' + Math.round(item.precio * item.cantidad).toLocaleString('es-CL');
+      left.appendChild(nm);
+      left.appendChild(pr);
+      if (item.observacion) {
+        const ob = document.createElement('div');
+        ob.style.cssText = 'font-size: 0.78rem; color: #9C670A; font-weight: 800;';
+        ob.textContent = 'Nota: "' + item.observacion + '"';
+        left.appendChild(ob);
+      }
+
+      const btns = document.createElement('div');
+      btns.style.cssText = 'display: flex; gap: 4px; align-items: center;';
+      const bMinus = document.createElement('button');
+      bMinus.type = 'button';
+      bMinus.className = 'qty-btn';
+      bMinus.style.cssText = 'width: 30px; height: 30px; font-size: 1rem;';
+      bMinus.textContent = '-';
+      bMinus.onclick = () => {
+        salonCarrito[idx].cantidad -= 1;
+        if (salonCarrito[idx].cantidad <= 0) salonCarrito.splice(idx, 1);
+        renderizarCarritoSalon();
+      };
+      const bPlus = document.createElement('button');
+      bPlus.type = 'button';
+      bPlus.className = 'qty-btn';
+      bPlus.style.cssText = 'width: 30px; height: 30px; font-size: 1rem;';
+      bPlus.textContent = '+';
+      bPlus.onclick = () => { salonCarrito[idx].cantidad += 1; renderizarCarritoSalon(); };
+      btns.appendChild(bMinus);
+      btns.appendChild(bPlus);
+
+      if (item.tipo === 'ELABORACION_PROPIA') {
+        const bNote = document.createElement('button');
+        bNote.type = 'button';
+        bNote.className = 'cart-icon-btn note';
+        bNote.style.cssText = 'width: 32px; height: 32px; font-size: 0.9rem;';
+        bNote.title = 'Nota de cocina';
+        bNote.textContent = '📝';
+        bNote.onclick = () => editarNotaSalon(idx);
+        btns.appendChild(bNote);
+      }
+
+      row.appendChild(left);
+      row.appendChild(btns);
+      wrap.appendChild(row);
+    });
+    if (totalEl) totalEl.textContent = '$' + Math.round(total).toLocaleString('es-CL');
+  }
+
+  async function enviarPedidoMesero() {
+    if (!salonMesaTargetId || salonCarrito.length === 0) {
+      SafariUI.alert({ title: 'Orden vacía', text: 'Agregue al menos un producto antes de enviar.', icon: 'warning' });
+      return;
+    }
+    const btn = document.getElementById('btn-enviar-pedido-mesero');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Enviando...'; }
+    try {
+      const resp = await fetch("{% url 'tomar_pedido_mesa' %}", {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_SALON },
+        body: JSON.stringify({
+          mesa_id: salonMesaTargetId,
+          items: salonCarrito.map(i => ({ producto_id: i.id, cantidad: i.cantidad, observacion: i.observacion }))
+        })
+      });
+      const res = await resp.json();
+      if (res.status === 'success') {
+        try {
+          sessionStorage.setItem('safari_pending_toast', JSON.stringify({ message: '✔ ' + res.message, type: 'success', kind: 'ready' }));
+        } catch (e) {}
+        location.reload();
+      } else {
+        if (res.code === 'PRODUCTO_INACTIVO' && res.producto_id) {
+          salonCarrito = salonCarrito.filter(i => Number(i.id) !== Number(res.producto_id));
+          renderizarCarritoSalon();
+          const c = document.querySelector(`.salon-prod-card[data-id="${res.producto_id}"]`);
+          if (c) c.remove();
+        }
+        SafariUI.alert({
+          title: res.code === 'PRODUCTO_INACTIVO' ? 'Producto desactivado' : 'No se pudo enviar la orden',
+          text: res.message || 'Revise los datos.',
+          icon: 'warning'
+        });
+        if (btn) { btn.disabled = false; btn.textContent = '✔ Enviar Orden a Cocina / Mesa'; }
+      }
+    } catch (e) {
+      SafariUI.alert({ title: 'Error de conexión', text: 'No fue posible comunicarse con el servidor.', icon: 'error' });
+      if (btn) { btn.disabled = false; btn.textContent = '✔ Enviar Orden a Cocina / Mesa'; }
+    }
+  }
+
+  // ==================== VER CUENTA / CANCELAR / SOLICITAR CUENTA / FUGA ====================
+  function abrirModalCuentaMesa(ventaId) {
+    const c = cuentasSalonData[String(ventaId)];
+    if (!c) { location.reload(); return; }
+
+    document.getElementById('titulo-modal-cuenta-mesa').textContent = 'Cuenta Mesa ' + c.mesa + ' (Venta #' + c.id_venta + ')';
+    document.getElementById('cuenta-mesa-subtitulo').textContent = 'Atiende: ' + c.mesero;
+
+    const banner = document.getElementById('cuenta-mesa-estado-banner');
+    if (c.estado === 'REGISTRADA') {
+      banner.style.cssText = 'padding: 10px 14px; border-radius: 8px; font-weight: 900; margin-bottom: 12px; background: var(--safari-green-light); color: var(--safari-green-deep); border: 1.5px solid #B6D7B5;';
+      banner.textContent = '💳 CUENTA PAGADA — Ya puede liberar la mesa cuando los visitantes se retiren.';
+    } else if (c.estado === 'CUENTA_SOLICITADA') {
+      banner.style.cssText = 'padding: 10px 14px; border-radius: 8px; font-weight: 900; margin-bottom: 12px; background: #FFF3D4; color: #8C5300; border: 1.5px solid var(--safari-gold);';
+      banner.textContent = '🧾 CUENTA SOLICITADA — Esperando cobro en Caja / POS.';
+    } else {
+      banner.style.cssText = 'padding: 10px 14px; border-radius: 8px; font-weight: 900; margin-bottom: 12px; background: #E3F2FD; color: #0D47A1; border: 1.5px solid #90CAF9;';
+      banner.textContent = '📋 CUENTA ABIERTA — Los clientes pueden seguir pidiendo extras antes de solicitar la cuenta.';
+    }
+
+    const detWrap = document.getElementById('cuenta-mesa-detalles');
+    detWrap.innerHTML = '';
+    (c.detalles || []).forEach(d => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 6px 4px; border-bottom: 1px dashed var(--border-color);' + (d.anulado ? 'opacity: 0.55; text-decoration: line-through;' : '');
+      const left = document.createElement('div');
+      left.style.fontWeight = '800';
+      left.textContent = d.cantidad + 'x ' + d.nombre + (d.observacion ? ' (' + d.observacion + ')' : '') + (d.anulado ? ' [CANCELADO]' : '');
+      const right = document.createElement('strong');
+      right.textContent = '$' + Number(d.subtotal).toLocaleString('es-CL');
+      row.appendChild(left);
+      row.appendChild(right);
+      detWrap.appendChild(row);
+    });
+
+    const pedWrap = document.getElementById('cuenta-mesa-pedidos');
+    pedWrap.innerHTML = '';
+    if (!c.pedidos || c.pedidos.length === 0) {
+      const pEmpty = document.createElement('p');
+      pEmpty.style.cssText = 'color: var(--text-muted); font-size: 0.9rem; font-style: italic;';
+      pEmpty.textContent = 'Esta mesa no tiene comandas de cocina (solo barra/terminados).';
+      pedWrap.appendChild(pEmpty);
+    } else {
+      (c.pedidos || []).forEach(ped => {
+        const card = document.createElement('div');
+        card.style.cssText = 'background: #FFFFFF; border: 1.5px solid var(--border-color); border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;';
+        const info = document.createElement('div');
+        info.style.flex = '1';
+        const tit = document.createElement('div');
+        tit.style.cssText = 'font-weight: 900; font-size: 0.94rem;';
+        tit.textContent = 'Comanda #' + ped.id_pedido + (ped.es_adicion ? ' (Adición)' : '') + ' · ' + ped.estado_label + ' (' + ped.hora + ')';
+        const sub = document.createElement('div');
+        sub.style.cssText = 'font-size: 0.84rem; color: var(--text-muted); font-weight: 700;';
+        sub.textContent = (ped.items || []).map(x => x.cantidad + 'x ' + x.nombre).join(', ') || 'Ítems cancelados';
+        info.appendChild(tit);
+        info.appendChild(sub);
+        card.appendChild(info);
+
+        if (ped.puede_cancelar) {
+          const btnCan = document.createElement('button');
+          btnCan.type = 'button';
+          btnCan.className = 'btn-touch btn-danger btn-table-action';
+          btnCan.textContent = '✖ Cancelar Comanda';
+          btnCan.onclick = () => cancelarComandaDesdeCuenta(ped.id_pedido);
+          card.appendChild(btnCan);
+        }
+        pedWrap.appendChild(card);
+      });
+    }
+
+    document.getElementById('cuenta-mesa-total').textContent = '$' + Number(c.total || 0).toLocaleString('es-CL');
+
+    const acc = document.getElementById('cuenta-mesa-acciones');
+    acc.innerHTML = '';
+
+    const btnCerrar = document.createElement('button');
+    btnCerrar.type = 'button';
+    btnCerrar.className = 'btn-touch btn-secondary';
+    btnCerrar.textContent = 'Cerrar';
+    btnCerrar.onclick = () => SafariUI.closeModal('modal-cuenta-mesa');
+    acc.appendChild(btnCerrar);
+
+    if (!c.es_pagada) {
+      const btnExt = document.createElement('button');
+      btnExt.type = 'button';
+      btnExt.className = 'btn-touch btn-primary';
+      btnExt.textContent = '➕ Agregar Extras';
+      btnExt.onclick = () => {
+        SafariUI.closeModal('modal-cuenta-mesa');
+        abrirModalTomarPedido(c.mesa_id, c.mesa, true);
+      };
+      acc.appendChild(btnExt);
+
+      if (c.estado === 'ABIERTA') {
+        const btnSol = document.createElement('button');
+        btnSol.type = 'button';
+        btnSol.className = 'btn-touch btn-safari-primary';
+        btnSol.textContent = '🧾 Solicitar Cuenta (A Caja)';
+        btnSol.onclick = () => {
+          SafariUI.confirm({
+            title: '¿Solicitar la cuenta a Caja?',
+            text: 'Se avisará al Cajero que la Mesa ' + c.mesa + ' pide la cuenta por $' + Number(c.total).toLocaleString('es-CL') + '.',
+            icon: 'question',
+            confirmButtonText: 'Sí, enviar a Caja',
+            confirmButtonColor: '#2E4A2D'
+          }).then(ok => {
+            if (ok) {
+              const f = document.getElementById('form-solicitar-cuenta-mesa');
+              f.action = '/salon/solicitar-cuenta/' + c.id_venta + '/';
+              f.submit();
+            }
+          });
+        };
+        acc.appendChild(btnSol);
+      }
+
+      const btnFuga = document.createElement('button');
+      btnFuga.type = 'button';
+      btnFuga.className = 'btn-touch btn-danger';
+      btnFuga.textContent = '🚨 Retiro sin Pago (Fuga)';
+      btnFuga.onclick = () => registrarFugaDesdeCuenta(c.id_venta, c.mesa, c.total);
+      acc.appendChild(btnFuga);
+    }
+
+    SafariUI.openModal('modal-cuenta-mesa');
+  }
+
+  function cancelarComandaDesdeCuenta(pedidoId) {
+    SafariUI.promptMotivo({
+      title: '¿Cancelar Comanda #' + pedidoId + '?',
+      text: 'Se avisará inmediatamente a Cocina para detener la preparación y se descontará de la cuenta.',
+      placeholder: 'Ej: El cliente desistió del plato antes de servir',
+      minLength: 5,
+      maxLength: 180,
+      confirmButtonText: 'Sí, cancelar comanda',
+      confirmButtonColor: '#C62828'
+    }).then(motivo => {
+      if (motivo) {
+        const f = document.getElementById('form-cancelar-pedido-cocina');
+        f.action = '/salon/cancelar-pedido/' + pedidoId + '/';
+        document.getElementById('input-motivo-cancelar-pedido').value = motivo;
+        f.submit();
+      }
+    });
+  }
+
+  function registrarFugaDesdeCuenta(ventaId, mesaNombre, total) {
+    SafariUI.promptMotivo({
+      title: 'Registrar Retiro sin Pago (Mesa ' + mesaNombre + ')',
+      text: 'La cuenta ($' + Number(total).toLocaleString('es-CL') + ') se cerrará como incidencia sin afectar la caja y liberará la mesa.',
+      placeholder: 'Detalle del incidente (ej: Comensales se retiraron sin pagar)',
+      minLength: 5,
+      maxLength: 180,
+      confirmButtonText: 'Registrar Incidencia',
+      confirmButtonColor: '#C62828'
+    }).then(motivo => {
+      if (motivo) {
+        const f = document.getElementById('form-registrar-fuga-mesa');
+        f.action = '/salon/registrar-fuga/' + ventaId + '/';
+        document.getElementById('input-motivo-fuga-mesa').value = motivo;
+        f.submit();
+      }
+    });
+  }
+
+  // ==================== SONDEO AJAX SALÓN + CATÁLOGO ====================
+  setInterval(() => {
+    fetch(API_SALON_URL, { headers: { 'Cache-Control': 'no-cache' } })
+      .then(res => res.json())
+      .then(data => {
+        const anuladas = (data.anuladas_recientes || []).filter(a => ventasActivasSalonIds.includes(a.id_venta));
+        if (anuladas.length > 0 && !alertaAnulacionSalonAbierta) {
+          alertaAnulacionSalonAbierta = true;
+          const a = anuladas[0];
+          SafariUI.playChime('new');
+          SafariUI.alert({
+            title: 'Orden anulada por Administración',
+            text: 'La Venta #' + a.id_venta + ' (' + a.mesa + ') fue ANULADA. Motivo: ' + a.motivo,
+            icon: 'error',
+            confirmButtonText: 'Entendido, actualizar',
+            confirmButtonColor: '#C62828'
+          }).then(() => location.reload());
+          return;
+        }
+
+        const nuevosListos = (data.pedidos_listos || []).map(x => x.id_pedido);
+        const nuevosListosSig = (data.pedidos_listos || []).map(x => x.id_pedido + ':' + x.mesa);
+        const recienListos = (data.pedidos_listos || []).filter(x => !listosActualesIds.includes(x.id_pedido));
+        const nuevosPreparando = (data.pedidos_preparando || []).map(x => x.id_pedido);
+        const nuevosPreparandoSig = (data.pedidos_preparando || []).map(x => x.id_pedido + ':' + x.mesa);
+        const recienPreparando = (data.pedidos_preparando || []).filter(x => !preparandoActualesIds.includes(x.id_pedido));
+        const nuevosPendientes = data.pendientes_ids || [];
+
+        const cambioListos = JSON.stringify(nuevosListosSig) !== JSON.stringify(listosActualesSig);
+        const cambioPreparando = JSON.stringify(nuevosPreparandoSig) !== JSON.stringify(preparandoActualesSig);
+        const cambioPendientes = JSON.stringify(nuevosPendientes) !== JSON.stringify(pendientesActualesIds);
+        const cambioOcup = JSON.stringify(data.ocupadas_ids || []) !== JSON.stringify(ocupadasActualesIds);
+        const cambioUnidas = (data.unidas_sig || '') !== unidasActualSig;
+        const cambioCuentas = JSON.stringify(data.cuentas_sig || []) !== JSON.stringify(cuentasSalonSig);
+
+        if (recienListos.length > 0) {
+          const primero = recienListos[0];
+          const msg = recienListos.length === 1
+            ? '🔔 ¡El pedido #' + primero.id_pedido + ' de ' + primero.mesa + ' está LISTO en cocina para entregar!'
+            : '🔔 ¡' + recienListos.length + ' pedidos están LISTOS en cocina para entregar!';
+          if (SafariUI.hasOpenModal()) {
+            SafariUI.showToast(msg, 'success');
+            SafariUI.playChime('ready');
+            listosActualesIds = nuevosListos;
+            listosActualesSig = nuevosListosSig;
+            preparandoActualesIds = nuevosPreparando;
+            preparandoActualesSig = nuevosPreparandoSig;
+            pendientesActualesIds = nuevosPendientes;
+            ocupadasActualesIds = data.ocupadas_ids || [];
+            unidasActualSig = data.unidas_sig || '';
+            cuentasSalonSig = data.cuentas_sig || [];
+            recargaSalonPendiente = true;
+            return;
+          }
+          try {
+            sessionStorage.setItem('safari_pending_toast', JSON.stringify({ message: msg, type: 'success', kind: 'ready' }));
+          } catch (e) {}
+          location.reload();
+          return;
+        }
+
+        if (recienPreparando.length > 0) {
+          const primeroPrep = recienPreparando[0];
+          const msgPrep = recienPreparando.length === 1
+            ? '🔥 Cocina comenzó a preparar el pedido #' + primeroPrep.id_pedido + ' (' + primeroPrep.mesa + ')'
+            : '🔥 Cocina comenzó a preparar ' + recienPreparando.length + ' pedidos.';
+          if (SafariUI.hasOpenModal()) {
+            SafariUI.showToast(msgPrep, 'info');
+            SafariUI.playChime('new');
+            listosActualesIds = nuevosListos;
+            listosActualesSig = nuevosListosSig;
+            preparandoActualesIds = nuevosPreparando;
+            preparandoActualesSig = nuevosPreparandoSig;
+            pendientesActualesIds = nuevosPendientes;
+            ocupadasActualesIds = data.ocupadas_ids || [];
+            unidasActualSig = data.unidas_sig || '';
+            cuentasSalonSig = data.cuentas_sig || [];
+            recargaSalonPendiente = true;
+            return;
+          }
+          try {
+            sessionStorage.setItem('safari_pending_toast', JSON.stringify({ message: msgPrep, type: 'info', kind: 'new' }));
+          } catch (e) {}
+          location.reload();
+          return;
+        }
+
+        if (cambioListos || cambioPreparando || cambioPendientes || cambioOcup || cambioUnidas || cambioCuentas) {
+          if (SafariUI.hasOpenModal()) {
+            recargaSalonPendiente = true;
+          } else {
+            location.reload();
+          }
+        }
+      })
+      .catch(err => console.log('Sondeo Salón:', err));
+  }, 5000);
+
+  {% if punto_venta %}
+  // Sincronización del catálogo del modal del Mesero por si Admin desactiva un producto
+  setInterval(() => {
+    const modalPed = document.getElementById('modal-pedido-mesero');
+    if (!modalPed || !modalPed.classList.contains('open')) return;
+    fetch("{% url 'api_pos_catalogo' %}?pv={{ punto_venta.id_punto_venta }}", { headers: { 'Cache-Control': 'no-cache' } })
+      .then(r => r.json())
+      .then(data => {
+        if (!Array.isArray(data.productos)) return;
+        const activeIds = new Set(data.productos.map(p => String(p.id)));
+        const removidos = [];
+        document.querySelectorAll('.salon-prod-card').forEach(card => {
+          const pid = String(card.dataset.id);
+          if (!activeIds.has(pid)) {
+            card.remove();
+            const enCar = salonCarrito.find(x => String(x.id) === pid);
+            if (enCar) removidos.push(enCar.nombre);
+          }
+        });
+        if (removidos.length > 0) {
+          salonCarrito = salonCarrito.filter(x => activeIds.has(String(x.id)));
+          renderizarCarritoSalon();
+          SafariUI.alert({
+            title: 'Producto desactivado',
+            text: 'Administración desactivó: ' + removidos.join(', ') + '. Se retiró de la orden.',
+            icon: 'warning'
+          });
+        }
+      })
+      .catch(() => {});
+  }, 5000);
+  {% endif %}
+
+  document.addEventListener('click', function () {
+    if (recargaSalonPendiente && !SafariUI.hasOpenModal()) {
+      location.reload();
+    }
+  });
+</script>
+{% endblock %}

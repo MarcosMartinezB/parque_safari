@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Iniciar Sesión - Parque Safari{% endblock %}
+
+{% block content %}
+<div class="login-wrapper">
+  <div class="login-container">
+    <div class="login-header">
+      <img src="{% static 'img/logo_parque_safari.png' %}" alt="Logo Parque Safari" class="login-logo-img">
+      <h1 class="login-title">PARQUE SAFARI</h1>
+      <div class="login-subtitle">Sistema Web de Ventas y Pedidos · Rancagua</div>
+      <div class="login-badge-secure">🔒 Acceso Transaccional Seguro</div>
+    </div>
+
+    <form method="post" action="{% url 'login' %}" autocomplete="off" data-validate="true" id="form-login">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="form-label" for="username">
+          <span>👤 Nombre de Usuario:<span class="req-mark">*</span></span>
+        </label>
+        <input
+          type="text"
+          name="username"
+          id="username"
+          class="form-control touch-input"
+          placeholder="Ingrese su usuario nominal"
+          required
+          autofocus
+          autocapitalize="none"
+          autocomplete="username"
+          minlength="3"
+          maxlength="30"
+          data-live="true"
+          pattern="[a-zA-Z0-9_]+"
+          data-msg-required="Debe ingresar su nombre de usuario."
+          data-msg-minlength="El usuario debe tener al menos 3 caracteres."
+          data-msg-pattern="Solo se permiten letras, números y guión bajo (_) sin espacios."
+        >
+        <div class="field-error" data-for="username"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="password">
+          <span>🔑 Contraseña de Acceso:<span class="req-mark">*</span></span>
+        </label>
+        <div style="display: flex; gap: 8px; align-items: stretch;">
+          <input
+            type="password"
+            name="password"
+            id="password"
+            class="form-control touch-input"
+            placeholder="••••••••••••"
+            required
+            autocomplete="current-password"
+            minlength="8"
+            maxlength="64"
+            data-msg-required="Debe ingresar su contraseña."
+            data-msg-minlength="La contraseña debe tener al menos 8 caracteres."
+          >
+          <button
+            type="button"
+            class="btn-touch btn-outline"
+            id="toggle-pass-btn"
+            aria-label="Mostrar u ocultar contraseña"
+            style="min-width: 56px; padding: 0 14px;"
+            onclick="togglePasswordVisibility('password', this)"
+          >👁️</button>
+        </div>
+        <div class="field-error" data-for="password"></div>
+      </div>
+
+      <button type="submit" class="btn-touch btn-safari-primary btn-touch-lg" style="width: 100%; margin-top: 10px;">
+        INGRESAR AL SISTEMA ➔
+      </button>
+    </form>
+
+    <div class="login-footer-info">
+      <p>⚠️ Sistema para uso exclusivo de personal autorizado de Parque Safari Rancagua.</p>
+      <p style="margin-top: 6px; font-size: 0.85rem;">
+        Protegido con bloqueo automático tras 5 intentos fallidos (15 minutos).
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function togglePasswordVisibility(inputId, btn) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    if (inp.type === 'password') {
+      inp.type = 'text';
+      btn.textContent = '🙈';
+    } else {
+      inp.type = 'password';
+      btn.textContent = '👁️';
+    }
+  }
+</script>
+{% endblock %}

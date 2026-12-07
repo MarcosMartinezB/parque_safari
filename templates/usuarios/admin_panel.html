@@ -1,0 +1,275 @@
+{% extends 'base.html' %}
+
+{% block title %}Panel de Control - Administrador Parque Safari{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+  <div>
+    <h1 class="page-heading">Panel de Control Administrativo</h1>
+    <p class="page-subtitle">Supervisión global de recaudación, puntos de venta y trazabilidad en Parque Safari Rancagua.</p>
+  </div>
+  <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+    <button type="button" class="btn-touch btn-secondary" onclick="actualizarKPIsAdmin(true);">
+      🔄 Actualizar (<span id="kpi-ultima-hora">En vivo</span>)
+    </button>
+    <a href="{% url 'pos_venta' %}" class="btn-touch btn-safari-primary btn-touch-lg">
+      🛒 Abrir Terminal POS ➔
+    </a>
+  </div>
+</div>
+
+<!-- Métricas Operativas Globales -->
+<div class="metrics-grid">
+  <div class="metric-card gold">
+    <span class="metric-label">Recaudación Hoy (Ventas)</span>
+    <span class="metric-value" id="kpi-recaudado">${{ total_recaudado|floatformat:0 }}</span>
+  </div>
+  <div class="metric-card">
+    <span class="metric-label">Transacciones Hoy</span>
+    <span class="metric-value" id="kpi-ventas">{{ cantidad_ventas }}</span>
+  </div>
+  <div class="metric-card alert">
+    <span class="metric-label">Comandas en Cocina Activas</span>
+    <span class="metric-value" id="kpi-cocina">{{ pedidos_cocina_activos }}</span>
+  </div>
+  <div class="metric-card accent">
+    <span class="metric-label">Jornadas Diarias Abiertas</span>
+    <span class="metric-value" id="kpi-jornadas">{{ jornadas_abiertas }}</span>
+  </div>
+</div>
+
+<!-- Accesos Rápidos de Gestión Táctil (Todos los Módulos del Sistema) -->
+<div class="card-box">
+  <div class="card-box-header">
+    <h2 class="card-title">Módulos Operativos y de Gestión</h2>
+  </div>
+  <div class="admin-modules-grid">
+    <a href="{% url 'pos_venta' %}" class="btn-touch module-tile">
+      <span style="font-size: 2.2rem;">🛒</span>
+      <span>Terminal POS Táctil</span>
+    </a>
+    <a href="{% url 'caja_panel' %}" class="btn-touch module-tile">
+      <span style="font-size: 2.2rem;">💵</span>
+      <span>Control de Cajas</span>
+    </a>
+    <a href="{% url 'cocina_panel' %}" class="btn-touch module-tile">
+      <span style="font-size: 2.2rem;">👨‍🍳</span>
+      <span>Monitor de Cocina</span>
+    </a>
+    <a href="{% url 'mesero_panel' %}" class="btn-touch module-tile">
+      <span style="font-size: 2.2rem;">🍽️</span>
+      <span>Salón y Despacho</span>
+    </a>
+    <a href="{% url 'gestion_mesas' %}" class="btn-touch module-tile">
+      <span style="font-size: 2.2rem;">🪑</span>
+      <span>Mesas A1 a H7</span>
+    </a>
+    <a href="{% url 'gestion_productos' %}" class="btn-touch module-tile">
+      <span style="font-size: 2.2rem;">🍔</span>
+      <span>Catálogo y Precios</span>
+    </a>
+    <a href="{% url 'gestion_menus' %}" class="btn-touch module-tile">
+      <span style="font-size: 2.2rem;">📋</span>
+      <span>Menús por Local</span>
+    </a>
+    <a href="{% url 'gestion_puntos_venta' %}" class="btn-touch module-tile">
+      <span style="font-size: 2.2rem;">🏪</span>
+      <span>Puntos de Venta</span>
+    </a>
+    <a href="{% url 'consumos_internos_panel' %}" class="btn-touch module-tile">
+      <span style="font-size: 2.2rem;">👤</span>
+      <span>Consumos Internos</span>
+    </a>
+    <a href="{% url 'reportes_estadisticas' %}" class="btn-touch module-tile">
+      <span style="font-size: 2.2rem;">📈</span>
+      <span>Reportes y Estadísticas</span>
+    </a>
+    <a href="{% url 'gestion_usuarios' %}" class="btn-touch module-tile">
+      <span style="font-size: 2.2rem;">👥</span>
+      <span>Usuarios y Roles</span>
+    </a>
+    <a href="{% url 'panel_auditoria' %}" class="btn-touch module-tile">
+      <span style="font-size: 2.2rem;">🛡️</span>
+      <span>Bitácora de Auditoría</span>
+    </a>
+  </div>
+</div>
+
+<!-- Tablas Recientes: Ventas y Auditoría -->
+<div class="grid-2-cols">
+  <!-- Últimas Ventas -->
+  <div class="card-box">
+    <div class="card-box-header">
+      <h3 class="card-title">Últimas Ventas y Cuentas</h3>
+      <a href="{% url 'reportes_estadisticas' %}" style="font-size: 0.95rem; font-weight: 800; color: var(--safari-green-deep);">Reportes ➔</a>
+    </div>
+    <div class="search-field-group" style="margin-bottom: 12px;">
+      <select id="campo-busqueda-admin-ventas" class="form-control touch-input search-field-select" aria-label="Campo a buscar" onchange="filtrarVentasAdmin()">
+        <option value="TODOS">Todos los campos</option>
+        <option value="local">Local</option>
+        <option value="pago">Medio de Pago</option>
+        <option value="estado">Estado</option>
+        <option value="id">ID Venta</option>
+      </select>
+      <input type="search" id="buscador-admin-ventas" class="form-control touch-input search-field-input" maxlength="60" placeholder="🔍 Filtrar ventas o cuentas..." oninput="filtrarVentasAdmin()">
+    </div>
+    <div class="table-responsive">
+      <table class="data-table" id="tabla-admin-ventas" data-paginate="true" data-page-size="10">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Hora</th>
+            <th>Local</th>
+            <th>Medio Pago / Estado</th>
+            <th>Total</th>
+            <th style="text-align: right;">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in ultimas_ventas %}
+          <tr class="admin-venta-row"
+              data-id="#{{ v.id_venta }} {{ v.id_venta }}"
+              data-local="{{ v.nombre_punto_venta|lower }}"
+              data-pago="{{ v.get_medio_pago_display|lower }}"
+              data-estado="{{ v.estado|lower }} {{ v.get_estado_display|lower }}"
+              data-texto="#{{ v.id_venta }} {{ v.nombre_punto_venta|lower }} {{ v.get_medio_pago_display|lower }} {{ v.estado|lower }} {{ v.get_estado_display|lower }}"
+              {% if v.estado == 'ANULADA' or v.estado == 'FUGA' %}style="opacity: 0.65; background: var(--surface-warm);"{% endif %}>
+            <td><strong>#{{ v.id_venta }}</strong></td>
+            <td>{{ v.fecha_hora|date:"H:i:s" }}</td>
+            <td>{{ v.nombre_punto_venta }}</td>
+            <td>
+              <span style="font-weight: 700;">{{ v.get_medio_pago_display }}</span>
+              {% if v.estado == 'ANULADA' %}
+                <span style="display: inline-block; font-size: 0.78rem; font-weight: 900; background: #FDE8E8; color: var(--safari-red); padding: 2px 7px; border-radius: 6px; margin-left: 4px;">ANULADA</span>
+              {% elif v.estado == 'FUGA' %}
+                <span style="display: inline-block; font-size: 0.78rem; font-weight: 900; background: #FDE8E8; color: #7F0909; padding: 2px 7px; border-radius: 6px; margin-left: 4px;">FUGA</span>
+              {% elif v.estado == 'ABIERTA' %}
+                <span style="display: inline-block; font-size: 0.78rem; font-weight: 900; background: #E3F2FD; color: #0D47A1; padding: 2px 7px; border-radius: 6px; margin-left: 4px;">ABIERTA</span>
+              {% elif v.estado == 'CUENTA_SOLICITADA' %}
+                <span style="display: inline-block; font-size: 0.78rem; font-weight: 900; background: var(--badge-pendiente-bg); color: var(--badge-pendiente-text); padding: 2px 7px; border-radius: 6px; margin-left: 4px;">POR COBRAR</span>
+              {% endif %}
+            </td>
+            <td style="font-weight: 900; color: {% if v.estado == 'ANULADA' or v.estado == 'FUGA' %}var(--safari-red){% else %}var(--safari-green-deep){% endif %}; font-size: 1.12rem; {% if v.estado == 'ANULADA' or v.estado == 'FUGA' %}text-decoration: line-through;{% endif %}">
+              ${{ v.total|floatformat:0 }}
+            </td>
+            <td style="text-align: right;">
+              {% if v.estado == 'REGISTRADA' or v.estado == 'ABIERTA' or v.estado == 'CUENTA_SOLICITADA' %}
+              <button type="button" class="btn-touch btn-danger btn-table-action" onclick="abrirModalAnularVenta('{{ v.id_venta }}', '{{ v.total|floatformat:0 }}')">
+                Anular
+              </button>
+              {% else %}
+                <span style="color: var(--text-muted); font-size: 0.84rem;">{{ v.get_estado_display }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">No hay ventas registradas aún.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Últimos Registros de Auditoría -->
+  <div class="card-box">
+    <div class="card-box-header">
+      <h3 class="card-title">Auditoría Reciente</h3>
+      <a href="{% url 'panel_auditoria' %}" style="font-size: 0.95rem; font-weight: 800; color: var(--safari-green-deep);">Ver todo ➔</a>
+    </div>
+    <div class="table-responsive">
+      <table class="data-table" id="tabla-admin-audit" data-paginate="true" data-page-size="10">
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Usuario</th>
+            <th>Acción</th>
+            <th>Entidad</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in ultimos_logs %}
+          <tr>
+            <td>{{ log.fecha_hora|date:"H:i:s" }}</td>
+            <td><strong>{{ log.usuario.username|default:"Sistema" }}</strong></td>
+            <td><span style="font-size: 0.85rem; font-weight: 800; background: var(--surface-warm); border: 1px solid var(--border-color); padding: 4px 10px; border-radius: 8px;">{{ log.accion }}</span></td>
+            <td>{{ log.tabla_afectada }} #{{ log.id_registro_afectado }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 24px;">Sin eventos de auditoría.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Anular Venta -->
+<div id="modal-anular-venta" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-anular">
+  <div class="modal-dialog" style="max-width: 480px;">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-anular">Anular Venta Registrada</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-anular-venta');">&times;</button>
+    </div>
+    <form method="post" action="" data-validate="true" id="form-anular-venta">
+      {% csrf_token %}
+      <p id="anular-venta-resumen" style="font-weight: 900; color: var(--safari-red); margin-bottom: 14px;"></p>
+      <div class="form-group">
+        <label class="form-label" for="anular-motivo">Motivo de Anulación:<span class="req-mark">*</span></label>
+        <input type="text" id="anular-motivo" name="motivo" class="form-control touch-input" required minlength="5" maxlength="150" data-live="true" placeholder="Ej: Error de digitación en cobro o devolución autorizada" data-msg-required="Debe indicar el motivo de anulación." data-msg-minlength="Mínimo 5 caracteres.">
+        <div class="field-error" data-for="anular-motivo"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-anular-venta');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-danger">✔ Confirmar Anulación</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function abrirModalAnularVenta(ventaId, totalStr) {
+    const form = document.getElementById('form-anular-venta');
+    form.action = '/ventas/anular/' + ventaId + '/';
+    document.getElementById('anular-venta-resumen').innerText = 'Venta #' + ventaId + ' por $' + Number(totalStr || 0).toLocaleString('es-CL');
+    document.getElementById('anular-motivo').value = '';
+    SafariUI.openModal('modal-anular-venta');
+  }
+
+  function actualizarKPIsAdmin(manual) {
+    fetch("{% url 'api_admin_kpis' %}", { headers: { 'Cache-Control': 'no-cache' } })
+      .then(res => res.json())
+      .then(data => {
+        const elRec = document.getElementById('kpi-recaudado');
+        const elVen = document.getElementById('kpi-ventas');
+        const elCoc = document.getElementById('kpi-cocina');
+        const elJor = document.getElementById('kpi-jornadas');
+        const elHora = document.getElementById('kpi-ultima-hora');
+        if (elRec) elRec.textContent = '$' + Number(data.total_recaudado || 0).toLocaleString('es-CL');
+        if (elVen) elVen.textContent = data.cantidad_ventas;
+        if (elCoc) elCoc.textContent = data.pedidos_cocina_activos;
+        if (elJor) elJor.textContent = data.jornadas_abiertas;
+        if (elHora && data.hora) elHora.textContent = data.hora;
+        if (manual && window.SafariUI) SafariUI.showToast('✔ Métricas actualizadas (' + data.hora + ').', 'info');
+      })
+      .catch(err => console.log('KPIs Admin:', err));
+  }
+  setInterval(() => actualizarKPIsAdmin(false), 10000);
+
+  function filtrarVentasAdmin() {
+    const campo = (document.getElementById('campo-busqueda-admin-ventas') || {}).value || 'TODOS';
+    const q = ((document.getElementById('buscador-admin-ventas') || {}).value || '').toLowerCase().trim();
+    document.querySelectorAll('.admin-venta-row').forEach(row => {
+      let haystack = row.dataset.texto || '';
+      if (campo === 'local') haystack = row.dataset.local || '';
+      else if (campo === 'pago') haystack = row.dataset.pago || '';
+      else if (campo === 'estado') haystack = row.dataset.estado || '';
+      else if (campo === 'id') haystack = row.dataset.id || '';
+      row.dataset.filterHidden = (!q || haystack.includes(q)) ? '0' : '1';
+    });
+    const tbl = document.getElementById('tabla-admin-ventas');
+    if (tbl && tbl._paginator) tbl._paginator.refresh(true);
+  }
+</script>
+{% endblock %}

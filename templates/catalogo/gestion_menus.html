@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+
+{% block title %}Menús por Punto de Venta - Parque Safari{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+  <div>
+    <h1 class="page-heading">Configuración de Menús por Punto de Venta</h1>
+    <p class="page-subtitle">
+      Asignación y orden de productos disponibles en cada punto de venta del parque.
+    </p>
+  </div>
+</div>
+
+<!-- Selector Táctil de Punto de Venta -->
+<div class="card-box" style="margin-bottom: 24px;">
+  <label style="font-weight: 800; font-size: 1.08rem; color: var(--safari-dark); display: block; margin-bottom: 12px;">
+    Seleccione el Establecimiento a Configurar:
+  </label>
+  <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+    {% for pv in puntos %}
+      <a href="?pv={{ pv.id_punto_venta }}" class="btn-touch {% if pv_seleccionado and pv_seleccionado.id_punto_venta == pv.id_punto_venta %}btn-safari-primary{% else %}btn-outline{% endif %}">
+        🏪 {{ pv.nombre }}
+      </a>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Grilla de Productos y Estado en el Local -->
+{% if pv_seleccionado %}
+<div class="card-box">
+  <div class="card-box-header">
+    <h2 class="card-title">Productos en Carta de "{{ pv_seleccionado.nombre }}"</h2>
+    <span style="font-size: 0.95rem; color: var(--text-muted);">
+      Toque el botón para activar o desactivar la venta del producto en este local.
+    </span>
+  </div>
+
+  <div class="catalog-filters" style="margin-bottom: 16px;">
+    <div class="search-field-group">
+      <select id="campo-busqueda-menus" class="form-control touch-input search-field-select" aria-label="Campo a buscar" onchange="aplicarFiltrosMenus()">
+        <option value="TODOS">Todos los campos</option>
+        <option value="nombre">Producto</option>
+        <option value="tipo">Tipo</option>
+        <option value="estado">Disponibilidad</option>
+      </select>
+      <input type="search" id="buscador-menus" class="form-control touch-input search-field-input" maxlength="60" placeholder="🔍 Filtrar carta del local..." aria-label="Buscar en carta" oninput="aplicarFiltrosMenus()">
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table" id="tabla-menus-local" data-paginate="true" data-page-size="10">
+      <thead>
+        <tr>
+          <th>Producto</th>
+          <th>Tipo</th>
+          <th>Precio Lista</th>
+          <th>Posición (Orden)</th>
+          <th>¿Disponible en este Local?</th>
+          <th style="text-align: right;">Acción</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in productos_menu_rows %}
+        {% with p=row.producto %}
+        <tr class="menu-local-row"
+            data-nombre="{{ p.nombre|lower }} {{ p.descripcion|default:''|lower }}"
+            data-tipo="{{ p.get_tipo_producto_display|lower }}"
+            data-estado="{% if row.habilitado %}habilitado en local{% elif row.en_dict %}deshabilitado{% else %}no asignado{% endif %}">
+          <td>
+            <strong>{{ p.nombre }}</strong>
+            {% if p.descripcion %}<div style="font-size: 0.85rem; color: var(--text-muted);">{{ p.descripcion }}</div>{% endif %}
+          </td>
+          <td>
+            <span class="product-card-badge {% if p.tipo_producto == 'ELABORACION_PROPIA' %}badge-cocina{% elif p.tipo_producto == 'TERMINADO' %}badge-terminado{% else %}badge-ticket{% endif %}">
+              {{ p.get_tipo_producto_display }}
+            </span>
+          </td>
+          <td style="font-weight: 900; color: var(--safari-green-deep); font-size: 1.1rem;">
+            ${{ p.precio|floatformat:0 }}
+          </td>
+          <td>
+            {% if row.habilitado %}
+            <form method="post" data-validate="true" style="display: inline-flex; gap: 6px; align-items: center;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="actualizar_orden">
+              <input type="hidden" name="pv_id" value="{{ pv_seleccionado.id_punto_venta }}">
+              <input type="hidden" name="producto_id" value="{{ p.id_producto }}">
+              <input type="number" name="orden" value="{{ row.orden }}" min="1" max="999" required class="form-control touch-input" style="width: 82px; padding: 6px 10px; font-weight: 800; text-align: center;">
+              <button type="submit" class="btn-touch btn-outline btn-table-action">Guardar</button>
+            </form>
+            {% else %}
+              <span style="color: var(--text-muted); font-size: 0.9rem;">—</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if row.habilitado %}
+              <span style="color: var(--safari-green-deep); font-weight: 800;">✔ HABILITADO EN LOCAL</span>
+            {% elif row.en_dict %}
+              <span style="color: var(--safari-red); font-weight: 800;">✖ DESHABILITADO</span>
+            {% else %}
+              <span style="color: var(--text-muted); font-weight: 700;">No asignado</span>
+            {% endif %}
+          </td>
+          <td style="text-align: right;">
+            <form method="post" style="display: inline;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="toggle_item">
+              <input type="hidden" name="pv_id" value="{{ pv_seleccionado.id_punto_venta }}">
+              <input type="hidden" name="producto_id" value="{{ p.id_producto }}">
+              {% if row.habilitado %}
+                <button type="submit" class="btn-touch btn-danger btn-table-action">
+                  Deshabilitar
+                </button>
+              {% else %}
+                <button type="submit" class="btn-touch btn-success btn-table-action">
+                  ➕ Habilitar en Local
+                </button>
+              {% endif %}
+            </form>
+          </td>
+        </tr>
+        {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  function aplicarFiltrosMenus() {
+    const campo = (document.getElementById('campo-busqueda-menus') || {}).value || 'TODOS';
+    const q = ((document.getElementById('buscador-menus') || {}).value || '').toLowerCase().trim();
+    document.querySelectorAll('.menu-local-row').forEach(row => {
+      let haystack = (row.dataset.nombre || '') + ' ' + (row.dataset.tipo || '') + ' ' + (row.dataset.estado || '');
+      if (campo === 'nombre') haystack = row.dataset.nombre || '';
+      else if (campo === 'tipo') haystack = row.dataset.tipo || '';
+      else if (campo === 'estado') haystack = row.dataset.estado || '';
+      row.dataset.filterHidden = (!q || haystack.includes(q)) ? '0' : '1';
+    });
+    const tbl = document.getElementById('tabla-menus-local');
+    if (tbl && tbl._paginator) tbl._paginator.refresh(true);
+  }
+</script>
+{% endif %}
+{% endblock %}

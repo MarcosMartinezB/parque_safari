@@ -1,0 +1,29 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Error Interno (500) - Parque Safari</title>
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <link rel="icon" type="image/png" href="{% static 'img/logo_parque_safari.png' %}">
+</head>
+<body>
+  <main class="main-wrapper">
+    <div class="error-page-wrap">
+      <div class="error-page-card" style="border-top-color: var(--safari-red);">
+        <img src="{% static 'img/logo_parque_safari.png' %}" alt="Parque Safari" style="height: 76px; margin-bottom: 12px; object-fit: contain;">
+        <div style="font-size: 3.5rem; margin-bottom: 8px;">🛠️</div>
+        <h1 style="font-size: 2rem; font-weight: 900; color: var(--safari-dark); margin-bottom: 10px;">Error Interno del Servidor (500)</h1>
+        <p style="color: var(--text-muted); font-size: 1.08rem; margin-bottom: 26px;">
+          Ocurrió un inconveniente inesperado al procesar la operación.<br>
+          Intente nuevamente en unos segundos o contacte a soporte técnico.
+        </p>
+        <a href="/" class="btn-touch btn-safari-primary btn-touch-lg" style="width: 100%;">
+          🏠 Volver al Inicio
+        </a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

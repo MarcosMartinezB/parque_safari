@@ -1,0 +1,29 @@
+# Entornos virtuales y Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Tests y cobertura local
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Archivos de entorno y credenciales locales
+.env
+.env.*
+!.env.example
+credenciales_usuarios.txt
+
+# Estáticos recolectados y media local
+staticfiles/
+media/
+
+# Documentos pesados locales e IDEs
+*.docx
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

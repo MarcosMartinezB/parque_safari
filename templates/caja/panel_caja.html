@@ -1,0 +1,535 @@
+{% extends 'base.html' %}
+
+{% block title %}Control de Cajas y Jornada - Parque Safari{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+  <div>
+    <h1 class="page-heading">Control de Jornada Diaria y Cajas Individuales</h1>
+    <p class="page-subtitle">Administración de apertura de jornada, cajas por cajero y arqueo diario.</p>
+  </div>
+  {% if caja_activa %}
+  <a href="{% url 'pos_venta' %}" class="btn-touch btn-safari-primary btn-touch-lg">
+    🛒 Terminal de Ventas POS ➔
+  </a>
+  {% endif %}
+</div>
+
+{% if user.is_superuser or user.rol.nombre_rol == 'Administrador' %}
+  {% if puntos_venta %}
+  <div class="card-box" style="margin-bottom: 22px; padding: 18px 22px;">
+    <div style="font-weight: 800; color: var(--safari-dark); margin-bottom: 10px;">🏪 Seleccionar Local para Supervisión de Caja:</div>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+      {% for pv in puntos_venta %}
+        <a href="?pv={{ pv.id_punto_venta }}" class="btn-touch btn-table-action {% if punto_venta and punto_venta.id_punto_venta == pv.id_punto_venta %}btn-safari-primary{% else %}btn-outline{% endif %}">
+          {{ pv.nombre }}
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+{% endif %}
+
+{% if sin_pv %}
+<div class="card-box" style="text-align: center; padding: 40px 24px;">
+  <div style="font-size: 3rem; margin-bottom: 12px;">🏪</div>
+  <h2 class="card-title" style="margin-bottom: 10px;">Sin Punto de Venta Asignado</h2>
+  <p style="color: var(--text-muted); font-size: 1.05rem;">
+    Solicita al Administrador que asigne un local a tu cuenta para abrir jornada y operar caja.
+  </p>
+</div>
+{% else %}
+<div class="grid-2-cols" style="margin-bottom: 24px;">
+
+  <!-- ESTADO DE LA JORNADA DIARIA -->
+  <div class="card-box" style="margin-bottom: 0;">
+    <div class="card-box-header">
+      <h2 class="card-title">1. Jornada Diaria del Establecimiento</h2>
+      {% if jornada_activa %}
+        <span class="op-badge open">JORNADA ABIERTA</span>
+      {% else %}
+        <span class="op-badge closed">JORNADA CERRADA</span>
+      {% endif %}
+    </div>
+
+    <p style="margin-bottom: 14px; font-size: 1.05rem;"><strong>Punto de Venta:</strong> {{ punto_venta.nombre }}</p>
+
+    {% if jornada_activa %}
+      <div style="background: var(--safari-green-light); border-radius: var(--radius-md); padding: 18px; margin-bottom: 20px; border-left: 6px solid var(--safari-green);">
+        <p><strong>N.° de Jornada:</strong> #{{ jornada_activa.id_jornada }}</p>
+        <p><strong>Apertura:</strong> {{ jornada_activa.fecha_apertura|date:"d/m/Y H:i:s" }}</p>
+        <p><strong>Responsable:</strong> {{ jornada_activa.usuario_apertura.nombre_completo }}</p>
+      </div>
+
+      {% if user.is_superuser or user.rol.nombre_rol == 'Administrador' %}
+      <form method="post" action="{% url 'cerrar_jornada' %}" id="form-cerrar-jornada">
+        {% csrf_token %}
+        <input type="hidden" name="jornada_id" value="{{ jornada_activa.id_jornada }}">
+        <input type="hidden" name="confirmacion_cierre" id="input-confirmacion-cierre" value="">
+        {% if punto_venta %}<input type="hidden" name="next_pv" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+        <button type="submit" class="btn-touch btn-danger" style="width: 100%;">
+          🔒 Cerrar Jornada Diaria (Todos los Locales)
+        </button>
+      </form>
+      {% endif %}
+    {% else %}
+      <div style="background: var(--badge-pendiente-bg); border-radius: var(--radius-md); padding: 18px; margin-bottom: 20px; border-left: 6px solid var(--safari-gold);">
+        <p style="color: var(--badge-pendiente-text); font-weight: 800; font-size: 1.02rem;">
+          ⚠️ Para realizar ventas y habilitar cajas individuales, el primer cajero o administrador debe iniciar la jornada diaria. Esto habilitará automáticamente todos los puntos de venta del parque.
+        </p>
+      </div>
+
+      <form method="post" action="{% url 'abrir_jornada' %}" data-validate="true">
+        {% csrf_token %}
+        <input type="hidden" name="punto_venta_id" value="{{ punto_venta.id_punto_venta }}">
+        {% if punto_venta %}<input type="hidden" name="next_pv" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+        <button type="submit" class="btn-touch btn-safari-primary btn-touch-lg" style="width: 100%;">
+          ☀️ Iniciar Jornada Diaria (Todos los Puntos de Venta)
+        </button>
+      </form>
+    {% endif %}
+  </div>
+
+  <!-- CAJA CHICA INDIVIDUAL DEL CAJERO -->
+  <div class="card-box" style="margin-bottom: 0;">
+    <div class="card-box-header">
+      <h2 class="card-title">2. Mi Caja Individual</h2>
+      {% if caja_activa %}
+        <span class="op-badge open">CAJA ABIERTA (#{{ caja_activa.id_caja }})</span>
+      {% else %}
+        <span class="op-badge closed">SIN CAJA ABIERTA</span>
+      {% endif %}
+    </div>
+
+    <p style="margin-bottom: 14px; font-size: 1.05rem;"><strong>Cajero Titular:</strong> {{ user.nombre_completo }}</p>
+
+    {% if caja_activa %}
+      <div style="background: var(--surface-warm); border-radius: var(--radius-md); padding: 18px; margin-bottom: 20px; border: 1.5px solid var(--border-color);">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 1.05rem;">
+          <span>Fondo Inicial:</span>
+          <strong>${{ caja_activa.monto_inicial|floatformat:0 }}</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 1.05rem;">
+          <span>Ventas / Movimientos en Efectivo:</span>
+          <strong>${{ variacion_efectivo|floatformat:0 }}</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 1.38rem; font-weight: 900; color: var(--safari-green-deep); border-top: 2px dashed var(--border-strong); padding-top: 10px;">
+          <span>Total Esperado en Efectivo:</span>
+          <span>${{ monto_esperado|floatformat:0 }}</span>
+        </div>
+      </div>
+
+      {% if desglose_pagos %}
+      <div style="background: #FFFFFF; border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 18px; border: 1.5px solid var(--border-color);">
+        <div style="font-weight: 900; font-size: 0.94rem; color: var(--safari-dark); margin-bottom: 8px; text-transform: uppercase;">
+          Desglose de Ventas del Turno ({{ cantidad_ventas_turno }} ventas)
+        </div>
+        {% for dp in desglose_pagos %}
+        <div style="display: flex; justify-content: space-between; font-size: 0.94rem; padding: 3px 0; border-bottom: 1px dotted var(--border-color);">
+          <span>{{ dp.etiqueta }} ({{ dp.cantidad }})</span>
+          <strong>${{ dp.total|floatformat:0 }}</strong>
+        </div>
+        {% endfor %}
+        <div style="display: flex; justify-content: space-between; font-size: 1.08rem; font-weight: 900; color: var(--safari-dark); padding-top: 8px;">
+          <span>Total General Vendido:</span>
+          <span>${{ total_vendido_turno|floatformat:0 }}</span>
+        </div>
+      </div>
+      {% endif %}
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px;">
+        <button type="button" class="btn-touch btn-outline" onclick="SafariUI.openModal('modal-movimiento');">
+          ➕ / ➖ Movimiento Manual
+        </button>
+        <button type="button" class="btn-touch btn-danger" onclick="SafariUI.openModal('modal-cerrar-caja');">
+          🔒 Arqueo y Cierre de Caja
+        </button>
+      </div>
+
+    {% elif jornada_activa %}
+      <p style="color: var(--text-muted); margin-bottom: 14px; font-size: 1.02rem;">
+        Inicia tu turno de caja registrando el fondo inicial asignado en efectivo:
+      </p>
+      <form method="post" action="{% url 'abrir_caja' %}" data-validate="true" id="form-abrir-caja">
+        {% csrf_token %}
+        <input type="hidden" name="jornada_id" value="{{ jornada_activa.id_jornada }}">
+        {% if punto_venta %}<input type="hidden" name="next_pv" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+        <div class="form-group">
+          <label class="form-label" for="monto_inicial">Monto Fondo Inicial en Efectivo ($):<span class="req-mark">*</span></label>
+          <input
+            type="number"
+            step="100"
+            min="0"
+            max="50000000"
+            id="monto_inicial"
+            name="monto_inicial"
+            class="form-control touch-input"
+            value="50000"
+            required
+            data-live="true"
+            data-msg-required="Ingrese el fondo inicial de caja."
+            data-msg-min="El monto inicial no puede ser negativo."
+          >
+          <span class="field-hint">Ingrese 0 si inicia sin sencillo. Solo valores numéricos enteros positivos o cero.</span>
+          <div class="field-error" data-for="monto_inicial"></div>
+        </div>
+        <button type="submit" class="btn-touch btn-primary btn-touch-lg" style="width: 100%;">
+          💵 Abrir Mi Caja Individual
+        </button>
+      </form>
+    {% else %}
+      <div style="background: var(--surface-warm); border: 1.5px dashed var(--border-strong); border-radius: var(--radius-md); padding: 24px; text-align: center; color: var(--text-muted); font-size: 1.05rem;">
+        Debes iniciar la jornada del local para poder abrir tu caja individual.
+      </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endif %}
+
+<!-- Modal Movimiento Manual -->
+{% if caja_activa %}
+<div id="modal-movimiento" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-mov">
+  <div class="modal-dialog">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-mov">Registrar Movimiento de Efectivo</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-movimiento');">&times;</button>
+    </div>
+    <form method="post" action="{% url 'registrar_movimiento' %}" data-validate="true" id="form-movimiento">
+      {% csrf_token %}
+      <input type="hidden" name="caja_id" value="{{ caja_activa.id_caja }}">
+      {% if punto_venta %}<input type="hidden" name="next_pv" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+      <div class="form-group">
+        <label class="form-label" for="mov-tipo">Tipo de Movimiento:<span class="req-mark">*</span></label>
+        <select id="mov-tipo" name="tipo_movimiento" class="form-control touch-input" required>
+          <option value="INGRESO">Ingreso manual (Aporte / Sencillo)</option>
+          <option value="EGRESO">Egreso manual (Retiro parcial / Gasto menor)</option>
+        </select>
+        <div class="field-error" data-for="mov-tipo"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mov-monto">Monto ($):<span class="req-mark">*</span></label>
+        <input
+          type="number"
+          step="100"
+          min="1"
+          max="50000000"
+          id="mov-monto"
+          name="monto"
+          class="form-control touch-input"
+          required
+          data-live="true"
+          placeholder="Ej: 10000"
+          data-msg-required="Ingrese el monto del movimiento."
+          data-msg-min="El monto debe ser mayor a $0."
+        >
+        <div class="field-error" data-for="mov-monto"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="mov-motivo">Motivo / Justificación:<span class="req-mark">*</span></label>
+        <input
+          type="text"
+          id="mov-motivo"
+          name="motivo"
+          class="form-control touch-input"
+          required
+          minlength="5"
+          maxlength="120"
+          data-live="true"
+          placeholder="Ej: Entrega de sencillo de tesorería"
+          data-msg-required="Debe justificar el movimiento."
+          data-msg-minlength="Ingrese una descripción de al menos 5 caracteres."
+        >
+        <div class="field-error" data-for="mov-motivo"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-movimiento');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-safari-primary">✔ Registrar Movimiento</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Cerrar Caja y Arqueo -->
+<div id="modal-cerrar-caja" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-cierre">
+  <div class="modal-dialog">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-cierre">Cierre y Arqueo de Caja</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-cerrar-caja');">&times;</button>
+    </div>
+    <form method="post" action="{% url 'cerrar_caja' %}" data-validate="true" id="form-cerrar-caja">
+      {% csrf_token %}
+      <input type="hidden" name="caja_id" value="{{ caja_activa.id_caja }}">
+      {% if punto_venta %}<input type="hidden" name="next_pv" value="{{ punto_venta.id_punto_venta }}">{% endif %}
+      <div style="background: var(--safari-green-light); padding: 16px; border-radius: var(--radius-md); margin-bottom: 18px; border-left: 6px solid var(--safari-green);">
+        <p style="font-size: 1.12rem;">Monto Esperado en Sistema: <strong style="color: var(--safari-green-deep); font-size: 1.35rem;">${{ monto_esperado|floatformat:0 }}</strong></p>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="input-monto-real">Monto Real en Efectivo Contado ($):<span class="req-mark">*</span></label>
+        <input
+          type="number"
+          step="100"
+          min="0"
+          max="100000000"
+          id="input-monto-real"
+          name="monto_real"
+          class="form-control touch-input"
+          required
+          data-live="true"
+          placeholder="Conteo físico de billetes y monedas"
+          data-msg-required="Ingrese el monto contado físicamente."
+          data-msg-min="El monto real no puede ser negativo."
+          oninput="actualizarPreviewDescuadre()"
+        >
+        <div class="field-error" data-for="input-monto-real"></div>
+      </div>
+
+      <!-- Vista previa en vivo del descuadre -->
+      <div id="preview-descuadre" style="display: none; padding: 12px 16px; border-radius: var(--radius-sm); font-weight: 800; margin-bottom: 16px;"></div>
+
+      <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 16px;">
+        * El sistema registrará de forma auditable la diferencia o descuadre resultante.
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-cerrar-caja');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-danger">Confirmar Cierre de Caja</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<!-- Historial de Movimientos de la Caja -->
+{% if movimientos %}
+<div class="card-box">
+  <div class="card-box-header">
+    <h3 class="card-title">Movimientos Registrados en Caja</h3>
+  </div>
+  <div class="table-responsive">
+    <table class="data-table" data-paginate="true" data-page-size="10">
+      <thead>
+        <tr>
+          <th>Hora</th>
+          <th>Tipo</th>
+          <th>Motivo</th>
+          <th>Monto</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in movimientos %}
+        <tr>
+          <td>{{ m.fecha_hora|date:"H:i:s" }}</td>
+          <td><span style="font-weight: 800;">{{ m.get_tipo_movimiento_display }}</span></td>
+          <td>{{ m.motivo }}</td>
+          <td style="font-weight: 900; font-size: 1.1rem; color: {% if m.tipo_movimiento == 'EGRESO' %}var(--safari-red){% else %}var(--safari-green-deep){% endif %};">
+            {% if m.tipo_movimiento == 'EGRESO' %}-{% endif %}${{ m.monto|floatformat:0 }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- Últimas Ventas de esta Caja (acceso rápido a comprobantes) -->
+{% if ultimas_ventas_caja %}
+<div class="card-box">
+  <div class="card-box-header">
+    <h3 class="card-title">Últimas Ventas Emitidas en esta Caja</h3>
+  </div>
+  <div class="table-responsive">
+    <table class="data-table" data-paginate="true" data-page-size="10">
+      <thead>
+        <tr>
+          <th>Folio</th>
+          <th>Hora</th>
+          <th>Medio de Pago</th>
+          <th>Total</th>
+          <th style="text-align: right;">Comprobante</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in ultimas_ventas_caja %}
+        <tr>
+          <td><strong>{{ row.folio }}</strong></td>
+          <td>{{ row.venta.fecha_hora|date:"H:i:s" }}</td>
+          <td>{{ row.venta.get_medio_pago_display }}</td>
+          <td style="font-weight: 900; color: var(--safari-green-deep);">${{ row.venta.total|floatformat:0 }}</td>
+          <td style="text-align: right;">
+            {% if row.comprobante_id %}
+            <a href="{% url 'ver_comprobante' row.comprobante_id %}" class="btn-touch btn-outline btn-table-action">
+              🖨️ Ver / Reimprimir
+            </a>
+            {% else %}
+              <span style="color: var(--text-muted);">-</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if user.is_superuser or user.rol.nombre_rol == 'Administrador' %}
+  {% if cajas_jornada_resumen %}
+  <div class="card-box">
+    <div class="card-box-header">
+      <h3 class="card-title">Resumen de Cajas de la Jornada (Todos los Locales)</h3>
+    </div>
+    <div class="table-responsive">
+      <table class="data-table" data-paginate="true" data-page-size="10">
+        <thead>
+          <tr>
+            <th>Caja</th>
+            <th>Local</th>
+            <th>Cajero</th>
+            <th>Fondo Inicial</th>
+            <th>Esperado Efectivo</th>
+            <th>Real Declarado</th>
+            <th>Diferencia</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in cajas_jornada_resumen %}
+          <tr>
+            <td><strong>#{{ item.caja.id_caja }}</strong></td>
+            <td>{{ item.caja.punto_venta.nombre }}</td>
+            <td>{{ item.caja.usuario.nombre_completo }}</td>
+            <td>${{ item.caja.monto_inicial|floatformat:0 }}</td>
+            <td style="font-weight: 800; color: var(--safari-green-deep);">${{ item.esperado|floatformat:0 }}</td>
+            <td>{% if item.caja.monto_real is not None %}${{ item.caja.monto_real|floatformat:0 }}{% else %}-{% endif %}</td>
+            <td style="font-weight: 900; color: {% if item.caja.diferencia < 0 %}var(--safari-red){% elif item.caja.diferencia > 0 %}var(--badge-pendiente-text){% else %}var(--safari-green-deep){% endif %};">
+              {% if item.caja.diferencia is not None %}${{ item.caja.diferencia|floatformat:0 }}{% else %}-{% endif %}
+            </td>
+            <td>
+              {% if item.caja.estado == 'ABIERTA' %}
+                <span class="op-badge open">ABIERTA</span>
+              {% else %}
+                <span class="op-badge closed">CERRADA</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const formCerrarJornada = document.getElementById('form-cerrar-jornada');
+  if (formCerrarJornada) {
+    formCerrarJornada.addEventListener('submit', function (e) {
+      if (formCerrarJornada.dataset.confirmedDouble === 'true') {
+        delete formCerrarJornada.dataset.confirmedDouble;
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      SafariUI.confirm({
+        title: '¿Cerrar Jornada Diaria? (Paso 1 de 2)',
+        text: 'Se verificará que no existan cajas abiertas, cuentas por cobrar, pedidos en cocina ni mesas ocupadas.',
+        icon: 'warning',
+        confirmButtonText: 'Continuar',
+        confirmButtonColor: '#C62828'
+      }).then(function (ok1) {
+        if (!ok1) return;
+        SafariUI.confirmTextInput({
+          title: 'Segunda Validación de Cierre (Paso 2 de 2)',
+          text: 'Escriba la palabra CERRAR para confirmar el cierre definitivo de la jornada diaria.',
+          expectedWord: 'CERRAR',
+          confirmButtonText: 'Cerrar Jornada Definitivamente',
+          confirmButtonColor: '#C62828'
+        }).then(function (ok2) {
+          if (ok2) {
+            const inpConfirm = document.getElementById('input-confirmacion-cierre');
+            if (inpConfirm) inpConfirm.value = 'CERRAR';
+            formCerrarJornada.dataset.confirmedDouble = 'true';
+            formCerrarJornada.submit();
+          }
+        });
+      });
+    });
+  }
+</script>
+{% if caja_activa %}
+<script>
+  const MONTO_ESPERADO_CAJA = {{ monto_esperado|floatformat:0|default:"0" }};
+
+  function actualizarPreviewDescuadre() {
+    const inp = document.getElementById('input-monto-real');
+    const box = document.getElementById('preview-descuadre');
+    if (!inp || !box) return;
+    const raw = inp.value.trim();
+    if (raw === '' || isNaN(Number(raw)) || Number(raw) < 0) {
+      box.style.display = 'none';
+      return;
+    }
+    const real = Number(raw);
+    const diff = real - MONTO_ESPERADO_CAJA;
+    box.style.display = 'block';
+    if (diff === 0) {
+      box.style.background = '#E3F3E3';
+      box.style.color = '#1E4620';
+      box.style.borderLeft = '6px solid var(--safari-green)';
+      box.textContent = '✔ Caja cuadrada exactamente ($0 de diferencia).';
+    } else if (diff > 0) {
+      box.style.background = '#FFF4D2';
+      box.style.color = '#7A4B00';
+      box.style.borderLeft = '6px solid var(--safari-gold)';
+      box.textContent = '▲ Sobrante detectado: +$' + diff.toLocaleString('es-CL');
+    } else {
+      box.style.background = '#FDE8E8';
+      box.style.color = '#7F0909';
+      box.style.borderLeft = '6px solid var(--safari-red)';
+      box.textContent = '▼ Faltante / Descuadre detectado: -$' + Math.abs(diff).toLocaleString('es-CL');
+    }
+  }
+
+  const formCerrar = document.getElementById('form-cerrar-caja');
+  if (formCerrar) {
+    formCerrar.addEventListener('submit', function (e) {
+      if (formCerrar.dataset.confirmedArqueo === 'true') {
+        delete formCerrar.dataset.confirmedArqueo;
+        return;
+      }
+      const inp = document.getElementById('input-monto-real');
+      const real = Number(inp.value);
+      if (inp.value.trim() !== '' && !isNaN(real) && real >= 0) {
+        const diff = real - MONTO_ESPERADO_CAJA;
+        if (Math.abs(diff) > 0) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const submitter = e.submitter || null;
+          const tipo = diff > 0 ? 'SOBRANTE' : 'FALTANTE';
+          SafariUI.confirm({
+            title: 'Diferencia en Arqueo (' + tipo + ')',
+            text: 'Existe un ' + tipo + ' de $' + Math.abs(diff).toLocaleString('es-CL') +
+              ' respecto al esperado ($' + MONTO_ESPERADO_CAJA.toLocaleString('es-CL') + '). ¿Confirma cerrar la caja con este arqueo?',
+            icon: 'warning',
+            confirmButtonText: 'Sí, cerrar caja',
+            confirmButtonColor: '#C62828'
+          }).then(function (ok) {
+            if (ok) {
+              formCerrar.dataset.confirmedArqueo = 'true';
+              if (typeof formCerrar.requestSubmit === 'function') {
+                formCerrar.requestSubmit(submitter || undefined);
+              } else {
+                formCerrar.submit();
+              }
+            }
+          });
+        }
+      }
+    });
+  }
+</script>
+{% endif %}
+{% endblock %}

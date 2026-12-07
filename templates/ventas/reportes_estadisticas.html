@@ -1,0 +1,213 @@
+{% extends 'base.html' %}
+
+{% block title %}Reportes y Estadísticas - Parque Safari{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+  <div>
+    <h1 class="page-heading">Reportes y Estadísticas Operativas</h1>
+    <p class="page-subtitle">
+      Ventas realizadas, productos más vendidos y control de tiempos de espera y entrega.
+    </p>
+  </div>
+  <a href="{% url 'exportar_reportes_csv' %}?fecha_inicio={{ fecha_inicio }}&fecha_fin={{ fecha_fin }}" class="btn-touch btn-safari-primary">
+    📥 Exportar Excel (CSV)
+  </a>
+</div>
+
+<!-- ================= FILTRO POR RANGO DE FECHAS ================= -->
+<div class="card-box" style="margin-bottom: 24px;">
+  <form method="get" data-validate="true" style="display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap;">
+    <div class="form-group" style="flex: 1; min-width: 200px; margin-bottom: 0;">
+      <label class="form-label" for="fecha_inicio" style="font-size: 0.95rem;">Fecha Desde:<span class="req-mark">*</span></label>
+      <input type="date" id="fecha_inicio" name="fecha_inicio" value="{{ fecha_inicio }}" class="form-control touch-input" required data-msg-required="Seleccione fecha inicial.">
+      <div class="field-error" data-for="fecha_inicio"></div>
+    </div>
+    <div class="form-group" style="flex: 1; min-width: 200px; margin-bottom: 0;">
+      <label class="form-label" for="fecha_fin" style="font-size: 0.95rem;">Fecha Hasta:<span class="req-mark">*</span></label>
+      <input type="date" id="fecha_fin" name="fecha_fin" value="{{ fecha_fin }}" class="form-control touch-input" required data-date-after="fecha_inicio" data-live="true" data-msg-required="Seleccione fecha final.">
+      <div class="field-error" data-for="fecha_fin"></div>
+    </div>
+    <div style="padding-top: 32px;">
+      <button type="submit" class="btn-touch btn-safari-primary">
+        🔍 Consultar Período
+      </button>
+    </div>
+  </form>
+</div>
+
+<!-- ================= MÉTRICAS CLAVE DEL PERÍODO ================= -->
+<div class="metrics-grid">
+  <div class="metric-card gold">
+    <span class="metric-label">Recaudación en Período</span>
+    <span class="metric-value">${{ total_ventas_periodo|floatformat:0 }}</span>
+  </div>
+  <div class="metric-card">
+    <span class="metric-label">Ventas Realizadas</span>
+    <span class="metric-value">{{ cantidad_ventas_periodo }}</span>
+  </div>
+  <!-- Control de Tiempos de Atención -->
+  <div class="metric-card alert">
+    <span class="metric-label">Tiempo Promedio de Entrega</span>
+    <span class="metric-value">{{ tiempo_promedio_entrega }} min</span>
+    <span style="font-size: 0.86rem; color: var(--text-muted); margin-top: 4px; font-weight: 700;">
+      Basado en {{ total_pedidos_analizados }} pedidos entregados
+    </span>
+  </div>
+</div>
+
+<!-- ================= PRODUCTOS MÁS VENDIDOS ================= -->
+<div class="card-box" style="margin-bottom: 28px;">
+  <div class="card-box-header">
+    <h2 class="card-title">Ranking: Productos Más Vendidos</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Producto</th>
+          <th>Tipo</th>
+          <th style="text-align: center;">Unidades Vendidas</th>
+          <th style="text-align: right;">Total Recaudado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in top_productos %}
+        <tr>
+          <td><strong>{{ forloop.counter }}°</strong></td>
+          <td><strong>{{ p.producto__nombre }}</strong></td>
+          <td>
+            <span class="product-card-badge {% if p.producto__tipo_producto == 'ELABORACION_PROPIA' %}badge-cocina{% elif p.producto__tipo_producto == 'TERMINADO' %}badge-terminado{% else %}badge-ticket{% endif %}">
+              {% if p.producto__tipo_producto == 'ELABORACION_PROPIA' %}Cocina{% elif p.producto__tipo_producto == 'TERMINADO' %}Barra / Terminado{% else %}Ticket / Tour{% endif %}
+            </span>
+          </td>
+          <td style="text-align: center; font-weight: 800; font-size: 1.12rem;">
+            {{ p.cantidad_total }} u.
+          </td>
+          <td style="text-align: right; font-weight: 900; font-size: 1.18rem; color: var(--safari-green-deep);">
+            ${{ p.recaudacion_total|floatformat:0 }}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">No hay registros de ventas en este rango de fechas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ================= DESGLOSE POR MEDIO DE PAGO Y POR LOCAL ================= -->
+<div class="grid-2-cols">
+  <!-- Ventas por Medio de Pago -->
+  <div class="card-box">
+    <div class="card-box-header">
+      <h3 class="card-title">Ventas por Medio de Pago</h3>
+    </div>
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Medio</th>
+            <th>Transacciones</th>
+            <th style="text-align: right;">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in ventas_por_pago %}
+          <tr>
+            <td><strong>
+              {% if p.medio_pago == 'EFECTIVO' %}Efectivo{% elif p.medio_pago == 'DEBITO' %}Débito{% elif p.medio_pago == 'CREDITO' %}Crédito{% elif p.medio_pago == 'TRANSFERENCIA' %}Transferencia{% elif p.medio_pago == 'CONSUMO_INTERNO' %}Consumo Interno{% else %}{{ p.medio_pago }}{% endif %}
+            </strong></td>
+            <td>{{ p.cantidad }}</td>
+            <td style="text-align: right; font-weight: 900; color: var(--safari-green-deep);">${{ p.total|floatformat:0 }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 20px;">Sin datos.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Ventas por Punto de Venta -->
+  <div class="card-box">
+    <div class="card-box-header">
+      <h3 class="card-title">Ventas por Punto de Venta</h3>
+    </div>
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Establecimiento</th>
+            <th>Transacciones</th>
+            <th style="text-align: right;">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for loc in ventas_por_local %}
+          <tr>
+            <td><strong>{{ loc.caja__punto_venta__nombre|default:"Sin Local" }}</strong></td>
+            <td>{{ loc.cantidad }}</td>
+            <td style="text-align: right; font-weight: 900; color: var(--safari-green-deep);">${{ loc.total|floatformat:0 }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 20px;">Sin datos.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CONTROL DE INCIDENCIAS (ANULACIONES, FUGAS Y CANCELACIONES) ================= -->
+<div class="card-box" style="margin-top: 28px; border-left: 8px solid var(--safari-red);">
+  <div class="card-box-header">
+    <h3 class="card-title" style="color: var(--safari-red);">Registro de Incidencias del Período (Anulaciones, Fugas y Cancelaciones)</h3>
+  </div>
+  <div class="table-responsive">
+    <table class="data-table" id="tabla-reporte-incidencias" data-paginate="true" data-page-size="10">
+      <thead>
+        <tr>
+          <th>Hora</th>
+          <th>Tipo / Origen</th>
+          <th>Local</th>
+          <th>Detalle / Motivo</th>
+          <th style="text-align: right;">Monto Referencial</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for iv in incidencias_ventas %}
+        <tr>
+          <td>{{ iv.fecha_hora|date:"d/m H:i:s" }}</td>
+          <td>
+            <span style="display: inline-block; padding: 4px 10px; border-radius: 8px; font-weight: 900; font-size: 0.84rem; background: #FDE8E8; color: #7F0909;">
+              {{ iv.get_estado_display }} (#{{ iv.id_venta }})
+            </span>
+          </td>
+          <td>{{ iv.nombre_punto_venta }}</td>
+          <td>{{ iv.motivo_incidencia|default:"Sin motivo detallado" }}</td>
+          <td style="text-align: right; font-weight: 900; color: var(--safari-red);">${{ iv.total|floatformat:0 }}</td>
+        </tr>
+        {% endfor %}
+        {% for pc in pedidos_cancelados_cocina %}
+        <tr>
+          <td>{{ pc.fecha_registro|date:"d/m H:i:s" }}</td>
+          <td>
+            <span style="display: inline-block; padding: 4px 10px; border-radius: 8px; font-weight: 900; font-size: 0.84rem; background: #FFF4D2; color: #7A4B00;">
+              Comanda Cancelada (#{{ pc.id_pedido }})
+            </span>
+          </td>
+          <td>{{ pc.venta.nombre_punto_venta }}</td>
+          <td>{{ pc.motivo_cancelacion|default:"Cancelada en cocina" }}</td>
+          <td style="text-align: right; color: var(--text-muted); font-weight: 800;">Venta #{{ pc.venta_id }}</td>
+        </tr>
+        {% endfor %}
+        {% if not incidencias_ventas and not pedidos_cancelados_cocina %}
+        <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">No se registran anulaciones, fugas ni cancelaciones en este período.</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

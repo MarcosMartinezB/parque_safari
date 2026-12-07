@@ -1,0 +1,317 @@
+{% extends 'base.html' %}
+
+{% block title %}Catálogo de Productos y Precios{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+  <div>
+    <h1 class="page-heading">Catálogo Maestro de Productos</h1>
+    <p class="page-subtitle">Administración de productos, precios vigentes y área de preparación o retiro.</p>
+  </div>
+  <button type="button" class="btn-touch btn-safari-primary" onclick="SafariUI.openModal('modal-crear-producto');">
+    ➕ Nuevo Producto
+  </button>
+</div>
+
+<!-- Modal Crear Producto -->
+<div id="modal-crear-producto" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-prod">
+  <div class="modal-dialog">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-prod">Registrar Producto en Catálogo</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-crear-producto');">&times;</button>
+    </div>
+    <form method="post" data-validate="true" id="form-crear-producto">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="crear">
+
+      <div class="form-group">
+        <label class="form-label" for="prod-nombre">Nombre del Producto / Servicio:<span class="req-mark">*</span></label>
+        <input
+          type="text"
+          id="prod-nombre"
+          name="nombre"
+          class="form-control touch-input"
+          required
+          minlength="2"
+          maxlength="60"
+          data-live="true"
+          placeholder="Ej: Pizza Selva Negra"
+          data-msg-required="Ingrese el nombre del producto."
+          data-msg-minlength="El nombre debe tener al menos 2 caracteres."
+        >
+        <div class="field-error" data-for="prod-nombre"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="prod-tipo">Tipo de Producto:<span class="req-mark">*</span></label>
+        <select id="prod-tipo" name="tipo_producto" class="form-control touch-input" required data-msg-required="Seleccione una clasificación.">
+          <option value="">-- Seleccionar Clasificación --</option>
+          {% for cod, nom in tipos %}
+          <option value="{{ cod }}">{{ nom }}</option>
+          {% endfor %}
+        </select>
+        <div class="field-error" data-for="prod-tipo"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="prod-precio">Precio de Venta ($):<span class="req-mark">*</span></label>
+        <input
+          type="number"
+          step="100"
+          min="1"
+          max="10000000"
+          id="prod-precio"
+          name="precio"
+          class="form-control touch-input"
+          required
+          data-live="true"
+          placeholder="Mayor a cero (Ej: 4500)"
+          data-msg-required="Ingrese el precio de venta."
+          data-msg-min="El precio debe ser estrictamente mayor a $0."
+        >
+        <div class="field-error" data-for="prod-precio"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="prod-desc">Descripción Opcional:</label>
+        <textarea id="prod-desc" name="descripcion" class="form-control touch-input" rows="2" maxlength="200" data-live="true" placeholder="Ingredientes o especificaciones..."></textarea>
+        <div class="field-error" data-for="prod-desc"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-crear-producto');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-safari-primary">✔ Guardar Producto</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Editar Precio -->
+<div id="modal-editar-precio" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-edit-precio">
+  <div class="modal-dialog" style="max-width: 460px;">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-edit-precio">Modificar Precio de Producto</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-editar-precio');">&times;</button>
+    </div>
+    <form method="post" data-validate="true" id="form-editar-precio">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="editar_precio">
+      <input type="hidden" name="producto_id" id="edit-prod-id">
+      <p id="edit-prod-nombre" style="font-weight: 900; font-size: 1.15rem; color: var(--safari-dark); margin-bottom: 14px;"></p>
+      <div class="form-group">
+        <label class="form-label" for="edit-prod-precio">Nuevo Precio ($):<span class="req-mark">*</span></label>
+        <input
+          type="number"
+          step="100"
+          min="1"
+          max="10000000"
+          name="precio"
+          id="edit-prod-precio"
+          class="form-control touch-input"
+          required
+          data-live="true"
+          data-msg-required="Ingrese el nuevo precio."
+          data-msg-min="El precio debe ser mayor a $0."
+        >
+        <div class="field-error" data-for="edit-prod-precio"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-editar-precio');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-success">✔ Actualizar Precio</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Editar Producto Completo -->
+<div id="modal-editar-producto" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-edit-prod">
+  <div class="modal-dialog">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-edit-prod">Editar Datos del Producto</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-editar-producto');">&times;</button>
+    </div>
+    <form method="post" data-validate="true" id="form-editar-producto">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="editar_producto">
+      <input type="hidden" name="producto_id" id="edit-full-prod-id">
+
+      <div class="form-group">
+        <label class="form-label" for="edit-full-nombre">Nombre del Producto / Servicio:<span class="req-mark">*</span></label>
+        <input
+          type="text"
+          id="edit-full-nombre"
+          name="nombre"
+          class="form-control touch-input"
+          required
+          minlength="2"
+          maxlength="60"
+          data-live="true"
+          data-msg-required="Ingrese el nombre del producto."
+          data-msg-minlength="El nombre debe tener al menos 2 caracteres."
+        >
+        <div class="field-error" data-for="edit-full-nombre"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="edit-full-tipo">Tipo de Producto:<span class="req-mark">*</span></label>
+        <select id="edit-full-tipo" name="tipo_producto" class="form-control touch-input" required data-msg-required="Seleccione una clasificación.">
+          {% for cod, nom in tipos %}
+          <option value="{{ cod }}">{{ nom }}</option>
+          {% endfor %}
+        </select>
+        <div class="field-error" data-for="edit-full-tipo"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="edit-full-desc">Descripción Opcional:</label>
+        <textarea id="edit-full-desc" name="descripcion" class="form-control touch-input" rows="2" maxlength="200" data-live="true" placeholder="Ingredientes o especificaciones..."></textarea>
+        <div class="field-error" data-for="edit-full-desc"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-editar-producto');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-safari-primary">✔ Guardar Cambios</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Tabla de Productos -->
+<div class="card-box">
+  <div class="catalog-filters" style="margin-bottom: 16px;">
+    <button type="button" class="filter-chip active" onclick="filtrarTipoProd('TODOS', this)">Todos ({{ productos|length }})</button>
+    <button type="button" class="filter-chip" onclick="filtrarTipoProd('ELABORACION_PROPIA', this)">👨‍🍳 Cocina</button>
+    <button type="button" class="filter-chip" onclick="filtrarTipoProd('TERMINADO', this)">🥤 Barra</button>
+    <button type="button" class="filter-chip" onclick="filtrarTipoProd('TICKET_ACTIVIDAD', this)">🎟️ Tickets</button>
+    <div class="search-field-group">
+      <select id="campo-busqueda-catalogo" class="form-control touch-input search-field-select" aria-label="Campo a buscar" onchange="aplicarFiltrosCatalogo()">
+        <option value="TODOS">Todos los campos</option>
+        <option value="nombre">Nombre / Descripción</option>
+        <option value="tipo">Clasificación</option>
+        <option value="precio">Precio</option>
+        <option value="estado">Estado</option>
+      </select>
+      <input type="search" id="buscador-catalogo" class="form-control touch-input search-field-input" maxlength="60" placeholder="🔍 Buscar en catálogo..." aria-label="Buscar producto" oninput="aplicarFiltrosCatalogo()">
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table" id="tabla-catalogo" data-paginate="true" data-page-size="10">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nombre</th>
+          <th>Clasificación</th>
+          <th>Precio Actual</th>
+          <th>¿Va a Cocina?</th>
+          <th>Estado</th>
+          <th style="text-align: right;">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in productos %}
+        <tr class="prod-catalog-row"
+            data-tipo="{{ p.tipo_producto }}"
+            data-nombre="{{ p.nombre|lower }} {{ p.descripcion|default:''|lower }}"
+            data-precio="{{ p.precio|floatformat:0 }}"
+            data-estado="{% if p.activo %}activo{% else %}inactivo{% endif %}"
+            data-tipolabel="{{ p.get_tipo_producto_display|lower }}"
+            {% if not p.activo %}style="opacity: 0.6; background: var(--surface-warm);"{% endif %}>
+          <td>#{{ p.id_producto }}</td>
+          <td>
+            <strong>{{ p.nombre }}</strong>
+            {% if p.descripcion %}<div style="font-size: 0.85rem; color: var(--text-muted);">{{ p.descripcion }}</div>{% endif %}
+          </td>
+          <td>
+            <span class="product-card-badge {% if p.tipo_producto == 'ELABORACION_PROPIA' %}badge-cocina{% elif p.tipo_producto == 'TERMINADO' %}badge-terminado{% else %}badge-ticket{% endif %}">
+              {{ p.get_tipo_producto_display }}
+            </span>
+          </td>
+          <td style="font-weight: 900; font-size: 1.15rem; color: var(--safari-green-deep);">
+            ${{ p.precio|floatformat:0 }}
+          </td>
+          <td>
+            {% if p.requiere_preparacion %}
+              <span style="color: var(--safari-orange); font-weight: 800;">✔ Sí (Cocina)</span>
+            {% else %}
+              <span style="color: var(--text-muted);">No (Retiro inmediato)</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if p.activo %}<span style="color: var(--safari-green-deep); font-weight: 800;">● Activo</span>{% else %}<span style="color: var(--safari-red); font-weight: 800;">○ Inactivo</span>{% endif %}
+          </td>
+          <td style="text-align: right;">
+            <div class="action-btn-group">
+              <button type="button" class="btn-touch btn-outline btn-table-action" onclick="abrirModalEditarProducto('{{ p.id_producto }}', '{{ p.nombre|escapejs }}', '{{ p.tipo_producto|escapejs }}', '{{ p.descripcion|default:''|escapejs }}')">
+                ✏️ Editar
+              </button>
+              <button type="button" class="btn-touch btn-outline btn-table-action" onclick="abrirModalPrecio('{{ p.id_producto }}', '{{ p.nombre|escapejs }}', '{{ p.precio }}')">
+                💲 Precio
+              </button>
+              <form method="post" style="display: inline;"
+                    {% if p.activo %}
+                    data-confirm-title="¿Desactivar producto?"
+                    data-confirm-msg="El producto '{{ p.nombre }}' dejará de mostrarse en los locales."
+                    data-confirm-icon="warning"
+                    data-confirm-btn="Sí, desactivar"
+                    data-confirm-color="#C62828"
+                    {% endif %}>
+                {% csrf_token %}
+                <input type="hidden" name="action" value="toggle_activo">
+                <input type="hidden" name="producto_id" value="{{ p.id_producto }}">
+                <button type="submit" class="btn-touch btn-table-action {% if p.activo %}btn-danger{% else %}btn-success{% endif %}">
+                  {% if p.activo %}Desactivar{% else %}Habilitar{% endif %}
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  let tipoCatalogoActual = 'TODOS';
+
+  function filtrarTipoProd(tipo, btn) {
+    tipoCatalogoActual = tipo;
+    document.querySelectorAll('.catalog-filters .filter-chip').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    aplicarFiltrosCatalogo();
+  }
+
+  function aplicarFiltrosCatalogo() {
+    const campo = (document.getElementById('campo-busqueda-catalogo') || {}).value || 'TODOS';
+    const q = (document.getElementById('buscador-catalogo').value || '').toLowerCase().trim();
+    document.querySelectorAll('.prod-catalog-row').forEach(row => {
+      const okTipo = (tipoCatalogoActual === 'TODOS' || row.dataset.tipo === tipoCatalogoActual);
+      let haystack = (row.dataset.nombre || '') + ' ' + (row.dataset.tipolabel || '') + ' ' + (row.dataset.precio || '') + ' ' + (row.dataset.estado || '');
+      if (campo === 'nombre') haystack = row.dataset.nombre || '';
+      else if (campo === 'tipo') haystack = row.dataset.tipolabel || '';
+      else if (campo === 'precio') haystack = row.dataset.precio || '';
+      else if (campo === 'estado') haystack = row.dataset.estado || '';
+      const okTxt = (!q || haystack.includes(q));
+      row.dataset.filterHidden = (okTipo && okTxt) ? '0' : '1';
+    });
+    const tbl = document.getElementById('tabla-catalogo');
+    if (tbl && tbl._paginator) tbl._paginator.refresh(true);
+  }
+
+  function abrirModalEditarProducto(id, nombre, tipo, desc) {
+    document.getElementById('edit-full-prod-id').value = id;
+    document.getElementById('edit-full-nombre').value = nombre;
+    document.getElementById('edit-full-tipo').value = tipo;
+    document.getElementById('edit-full-desc').value = desc || '';
+    SafariUI.openModal('modal-editar-producto');
+  }
+
+  function abrirModalPrecio(id, nombre, precio) {
+    document.getElementById('edit-prod-id').value = id;
+    document.getElementById('edit-prod-nombre').innerText = nombre;
+    document.getElementById('edit-prod-precio').value = parseFloat(precio);
+    SafariUI.openModal('modal-editar-precio');
+  }
+</script>
+{% endblock %}

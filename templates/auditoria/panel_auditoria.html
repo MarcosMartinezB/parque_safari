@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+
+{% block title %}Bitácora de Auditoría{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+  <div>
+    <h1 class="page-heading">Bitácora de Auditoría y Trazabilidad</h1>
+    <p class="page-subtitle">Historial de operaciones, cambios de precios y actividad del personal en Parque Safari.</p>
+  </div>
+  <button type="button" class="btn-touch btn-secondary" onclick="location.reload();">
+    🔄 Refrescar
+  </button>
+</div>
+
+<div class="card-box">
+  <div class="catalog-filters" style="margin-bottom: 16px;">
+    <button type="button" class="filter-chip active" onclick="filtrarCatAuditoria('TODOS', this)">Todos ({{ registros|length }})</button>
+    <button type="button" class="filter-chip" onclick="filtrarCatAuditoria('VENTAS', this)">🛒 Ventas</button>
+    <button type="button" class="filter-chip" onclick="filtrarCatAuditoria('PRECIOS', this)">💲 Precios</button>
+    <button type="button" class="filter-chip" onclick="filtrarCatAuditoria('ACCESOS', this)">🔑 Accesos</button>
+    <button type="button" class="filter-chip" onclick="filtrarCatAuditoria('CAJA', this)">💵 Caja y Jornada</button>
+    <button type="button" class="filter-chip" onclick="filtrarCatAuditoria('MESAS', this)">🍽️ Mesas y Cocina</button>
+    <button type="button" class="filter-chip" onclick="filtrarCatAuditoria('CATALOGO', this)">🍔 Catálogo y Usuarios</button>
+    <div class="search-field-group">
+      <select id="campo-busqueda-auditoria" class="form-control touch-input search-field-select" aria-label="Campo a buscar" onchange="aplicarFiltrosAuditoria()">
+        <option value="TODOS">Todos los campos</option>
+        <option value="usuario">Usuario</option>
+        <option value="accion">Acción</option>
+        <option value="tabla">Entidad / Tabla</option>
+        <option value="fecha">Fecha y hora</option>
+      </select>
+      <input type="search" id="buscador-auditoria" class="form-control touch-input search-field-input" maxlength="60" placeholder="🔍 Buscar en auditoría..." aria-label="Buscar en auditoría" oninput="aplicarFiltrosAuditoria()">
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table" id="tabla-auditoria" data-paginate="true" data-page-size="10">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Fecha y Hora</th>
+          <th>Usuario</th>
+          <th>Acción Realizada</th>
+          <th>Entidad / ID</th>
+          <th>Detalle del Evento</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for reg in registros %}
+        <tr class="audit-row"
+            data-accion="{{ reg.accion|upper }}"
+            data-tabla="{{ reg.tabla_afectada|lower }}"
+            data-usuario="{{ reg.usuario.username|default:'sistema'|lower }} {{ reg.usuario.nombre_completo|default:''|lower }}"
+            data-fecha="{{ reg.fecha_hora|date:'d/m/Y H:i:s' }}"
+            data-texto="{{ reg.accion|lower }} {{ reg.tabla_afectada|lower }} {{ reg.usuario.username|default:'sistema'|lower }} {{ reg.usuario.nombre_completo|default:''|lower }} {{ reg.fecha_hora|date:'d/m/Y H:i:s' }}">
+          <td>#{{ reg.id_registro }}</td>
+          <td><strong>{{ reg.fecha_hora|date:"d/m/Y H:i:s" }}</strong></td>
+          <td>
+            {% if reg.usuario %}
+              <strong>{{ reg.usuario.nombre_completo }}</strong> ({{ reg.usuario.username }})
+            {% else %}
+              <span style="color: var(--text-muted); font-style: italic;">Sistema</span>
+            {% endif %}
+          </td>
+          <td>
+            <span style="display: inline-block; padding: 5px 10px; border-radius: 8px; font-weight: 800; font-size: 0.84rem;
+              {% if 'PRECIO' in reg.accion or 'ANULAR' in reg.accion or 'BLOQUEO' in reg.accion or 'FALLIDO' in reg.accion %}background: #FDE8E8; color: #7F0909;
+              {% elif 'VENTA' in reg.accion or 'ENTREGA' in reg.accion %}background: var(--safari-green-light); color: var(--safari-green-deep);
+              {% elif 'LOGIN' in reg.accion or 'CAJA' in reg.accion or 'JORNADA' in reg.accion %}background: var(--badge-pendiente-bg); color: var(--badge-pendiente-text);
+              {% else %}background: var(--surface-warm); color: var(--safari-dark);{% endif %}">
+              {{ reg.accion }}
+            </span>
+          </td>
+          <td><code>{{ reg.tabla_afectada }}</code> #{{ reg.id_registro_afectado }}</td>
+          <td>
+            {% if reg.datos_nuevos or reg.datos_anteriores %}
+            <details style="cursor: pointer;">
+              <summary style="font-weight: 800; color: var(--safari-green-deep); padding: 6px 0;">Ver Detalle</summary>
+              <pre style="background: var(--safari-dark); color: #F7F2DE; padding: 12px; border-radius: 8px; font-size: 0.82rem; margin-top: 6px; max-width: 400px; overflow-x: auto; border-left: 4px solid var(--safari-gold);">{% if reg.datos_anteriores %}Anteriores: {{ reg.datos_anteriores }}{% endif %}
+{% if reg.datos_nuevos %}Nuevos: {{ reg.datos_nuevos }}{% endif %}</pre>
+            </details>
+            {% else %}
+              <span style="color: var(--text-muted);">-</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">No se registran eventos aún.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  let catAuditoriaActual = 'TODOS';
+
+  function categoriaDeFilaAudit(accion, tabla) {
+    if (accion.includes('PRECIO')) return 'PRECIOS';
+    if (accion.includes('VENTA') || accion.includes('COMPROBANTE')) return 'VENTAS';
+    if (accion.includes('LOGIN') || accion.includes('LOGOUT') || accion.includes('FUERZA_BRUTA')) return 'ACCESOS';
+    if (accion.includes('CAJA') || accion.includes('JORNADA')) return 'CAJA';
+    if (accion.includes('MESA') || accion.includes('ENTREGA') || accion.includes('PREPARADO') || tabla === 'mesa' || tabla === 'pedido' || tabla === 'asignacion_mesa') return 'MESAS';
+    if (tabla === 'producto' || tabla === 'usuario' || tabla === 'punto_venta') return 'CATALOGO';
+    return 'OTROS';
+  }
+
+  function filtrarCatAuditoria(cat, btn) {
+    catAuditoriaActual = cat;
+    document.querySelectorAll('.catalog-filters .filter-chip').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    aplicarFiltrosAuditoria();
+  }
+
+  function aplicarFiltrosAuditoria() {
+    const campo = (document.getElementById('campo-busqueda-auditoria') || {}).value || 'TODOS';
+    const q = (document.getElementById('buscador-auditoria').value || '').toLowerCase().trim();
+    document.querySelectorAll('.audit-row').forEach(row => {
+      const cat = categoriaDeFilaAudit(row.dataset.accion || '', row.dataset.tabla || '');
+      const okCat = (catAuditoriaActual === 'TODOS' || cat === catAuditoriaActual);
+      let haystack = row.dataset.texto || '';
+      if (campo === 'usuario') haystack = row.dataset.usuario || '';
+      else if (campo === 'accion') haystack = (row.dataset.accion || '').toLowerCase();
+      else if (campo === 'tabla') haystack = row.dataset.tabla || '';
+      else if (campo === 'fecha') haystack = (row.dataset.fecha || '').toLowerCase();
+      const okTxt = (!q || haystack.includes(q));
+      row.dataset.filterHidden = (okCat && okTxt) ? '0' : '1';
+    });
+    const tbl = document.getElementById('tabla-auditoria');
+    if (tbl && tbl._paginator) tbl._paginator.refresh(true);
+  }
+</script>
+{% endblock %}

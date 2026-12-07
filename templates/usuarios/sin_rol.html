@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+
+{% block title %}Cuenta Sin Rol Asignado{% endblock %}
+
+{% block content %}
+<div class="card-box" style="max-width: 600px; margin: 40px auto; text-align: center;">
+  <div style="font-size: 3rem; margin-bottom: 16px;">⚠️</div>
+  <h2 class="card-title" style="margin-bottom: 12px;">Cuenta sin perfil asignado</h2>
+  <p style="color: var(--text-muted); font-size: 1.1rem; margin-bottom: 24px;">
+    Tu usuario <strong>{{ user.username }}</strong> está autenticado, pero aún no tiene un rol operativo asignado (Administrador, Cajero, Mesero o Cocinero).
+  </p>
+  <p style="margin-bottom: 24px;">
+    Por favor solicita al <strong>Administrador del Sistema</strong> que configure tu rol en el panel de usuarios.
+  </p>
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn-touch btn-secondary">Cerrar Sesión</button>
+  </form>
+</div>
+{% endblock %}

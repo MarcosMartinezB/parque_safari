@@ -1,0 +1,401 @@
+{% extends 'base.html' %}
+
+{% block title %}Monitor de Cocina - Parque Safari{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+  <div>
+    <h1 class="page-heading">👨‍🍳 Monitor de Cocina</h1>
+    <p class="page-subtitle">Comandas en orden de llegada para preparación en cocina.</p>
+  </div>
+  <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+    <span id="sync-indicator" style="font-size: 0.94rem; font-weight: 800; color: var(--safari-green-deep); background: var(--safari-green-light); border: 1.5px solid #B6D7B5; padding: 10px 16px; border-radius: 22px;">
+      ● En línea (Auto-refresco 5s)
+    </span>
+    <button type="button" class="btn-touch btn-outline" data-sound-toggle="true" onclick="SafariUI.toggleSound(this);">
+      🔊 Sonido: ON
+    </button>
+    <button type="button" class="btn-touch btn-secondary" onclick="location.reload();">
+      🔄 Refrescar
+    </button>
+  </div>
+</div>
+
+<!-- ================= SECCIÓN 1: COMANDAS ACTIVAS EN COCINA ================= -->
+<div style="margin-bottom: 34px;">
+  <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 18px; flex-wrap: wrap;">
+    <h2 style="font-size: 1.45rem; font-weight: 900; color: var(--safari-dark);">Comandas Activas en Cocina</h2>
+    <span class="kitchen-card-badge badge-pendiente-card">{{ count_pendientes }} PENDIENTES</span>
+    <span class="kitchen-card-badge badge-preparando-card">{{ count_preparando }} EN PREPARACIÓN</span>
+  </div>
+
+  <div class="kitchen-board">
+    {% for p in pedidos_pendientes %}
+    <div class="kitchen-card clickable-card {% if p.estado == 'EN_PREPARACION' %}en-preparacion{% endif %}"
+         data-pedido-id="{{ p.id_pedido }}"
+         onclick="abrirDetalleComanda('{{ p.id_pedido }}', event)">
+      <div>
+        <div class="kitchen-card-header">
+          <div>
+            <span style="font-size: 1.35rem; font-weight: 900; color: var(--safari-dark);">Comanda #{{ p.id_pedido }}</span>
+            {% if p.es_adicion %}
+              <span class="kitchen-card-badge badge-adicion-card" style="font-size: 0.76rem; padding: 3px 8px; margin-left: 4px;">➕ ADICIÓN</span>
+            {% endif %}
+            <div style="font-size: 0.92rem; color: var(--text-muted); font-weight: 700;">Ingreso: {{ p.fecha_registro|date:"H:i:s" }}</div>
+            <span class="kitchen-timer-badge live-timer" data-start="{{ p.fecha_registro|date:'c' }}">⏱️ 00:00</span>
+          </div>
+          {% if p.estado == 'EN_PREPARACION' %}
+            <span class="kitchen-card-badge badge-preparando-card">🔥 EN PREPARACIÓN</span>
+          {% else %}
+            <span class="kitchen-card-badge badge-pendiente-card">PENDIENTE</span>
+          {% endif %}
+        </div>
+
+        <div style="background: {% if p.estado == 'EN_PREPARACION' %}#E3F2FD{% else %}var(--badge-pendiente-bg){% endif %}; padding: 12px 16px; border-radius: var(--radius-md); margin-bottom: 16px; font-weight: 800; border: 1.5px solid {% if p.estado == 'EN_PREPARACION' %}#1976D2{% else %}var(--safari-gold){% endif %};">
+          {% with asig=p.asignacion_activa %}
+            {% if asig %}
+              🍽️ Destino: <span style="font-size: 1.25rem; color: var(--safari-dark);">MESA {{ asig.mesa.codigo_grupo }}</span>
+            {% else %}
+              ⚡ Destino: <span style="font-size: 1.18rem; color: var(--safari-dark);">Retiro en Barra</span>
+            {% endif %}
+          {% endwith %}
+        </div>
+
+        <!-- Ítems de Elaboración Propia -->
+        <ul class="kitchen-items-list">
+          {% for d in p.items_cocina %}
+          <li class="kitchen-item-row">
+            <div style="display: flex; justify-content: space-between;">
+              <span>{{ d.cantidad }}x <strong>{{ d.producto.nombre }}</strong></span>
+            </div>
+            {% if d.observacion %}
+            <div class="kitchen-item-obs">⚠️ NOTA: "{{ d.observacion }}"</div>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <!-- Acciones Táctiles -->
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button type="button" class="btn-touch btn-outline" style="flex: 1 1 120px;" onclick="abrirDetalleComanda('{{ p.id_pedido }}', null); event.stopPropagation();">
+          👁️ Ver detalle
+        </button>
+        {% if p.estado == 'PENDIENTE' %}
+        <form method="post" action="{% url 'iniciar_preparacion' p.id_pedido %}" data-validate="true" style="flex: 2 1 180px;" onclick="event.stopPropagation();">
+          {% csrf_token %}
+          <button type="submit" class="btn-touch btn-safari-preparando btn-touch-lg" style="width: 100%;">
+            🔥 PREPARANDO
+          </button>
+        </form>
+        {% else %}
+        <form method="post" action="{% url 'marcar_preparado' p.id_pedido %}" data-validate="true" style="flex: 2 1 200px;" onclick="event.stopPropagation();">
+          {% csrf_token %}
+          <button type="submit" class="btn-touch btn-safari-primary btn-touch-lg" style="width: 100%;">
+            ✔ MARCAR COMO LISTO
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% empty %}
+    <div class="card-box" style="grid-column: 1 / -1; text-align: center; padding: 54px 20px;">
+      <div style="font-size: 3.5rem; margin-bottom: 12px;">✨</div>
+      <h3 style="color: var(--safari-dark); font-weight: 900; font-size: 1.4rem;">Cocina al día</h3>
+      <p style="color: var(--text-muted); font-size: 1.05rem; margin-top: 6px;">
+        No hay comandas pendientes ni en preparación en este momento. Las nuevas órdenes ingresadas en el punto de venta aparecerán automáticamente.
+      </p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ================= SECCIÓN 2: COMANDAS PREPARADAS ================= -->
+<div>
+  <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 18px; flex-wrap: wrap;">
+    <h2 style="font-size: 1.45rem; font-weight: 900; color: var(--safari-dark);">Comandas Preparadas Recientes</h2>
+    <span class="kitchen-card-badge badge-preparado-card">LISTAS EN MOSTRADOR</span>
+  </div>
+
+  <div class="kitchen-board">
+    {% for p in pedidos_preparados %}
+    <div class="kitchen-card preparado">
+      <div>
+        <div class="kitchen-card-header">
+          <div>
+            <span style="font-size: 1.25rem; font-weight: 900; color: var(--safari-dark);">Comanda #{{ p.id_pedido }}</span>
+            <div style="font-size: 0.9rem; color: var(--text-muted); font-weight: 700;">Listo: {{ p.fecha_preparado|date:"H:i:s" }}</div>
+          </div>
+          <span class="kitchen-card-badge badge-preparado-card">PREPARADO</span>
+        </div>
+
+        <div style="background: var(--safari-green-light); padding: 10px 14px; border-radius: var(--radius-md); margin-bottom: 14px; font-weight: 800; border: 1px solid #B6D7B5;">
+          {% with asig=p.asignacion_activa %}
+            {% if asig %}
+              🍽️ Mesa: {{ asig.mesa.codigo_grupo }}
+            {% else %}
+              ⚡ Retiro en Barra
+            {% endif %}
+          {% endwith %}
+        </div>
+
+        <ul class="kitchen-items-list" style="margin-bottom: 12px;">
+          {% for d in p.items_cocina %}
+          <li style="padding: 6px 0; font-size: 1rem; border-bottom: 1px dotted var(--border-color); font-weight: 700;">
+            {{ d.cantidad }}x {{ d.producto.nombre }}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <div style="text-align: center; color: var(--safari-green-deep); font-weight: 800; font-size: 1rem; padding: 10px; background: var(--safari-green-light); border-radius: var(--radius-md);">
+        Esperando retiro por Mesero o entrega
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Modal Detalle Táctil de Comanda -->
+<div id="modal-detalle-comanda" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-comanda">
+  <div class="modal-dialog" style="max-width: 580px;">
+    <div class="card-box-header">
+      <div>
+        <h3 class="card-title" id="titulo-modal-comanda">Comanda #</h3>
+        <div id="detalle-comanda-meta" style="font-size: 0.92rem; color: var(--text-muted); font-weight: 700; margin-top: 2px;"></div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span id="detalle-comanda-badge" class="kitchen-card-badge"></span>
+        <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-detalle-comanda');">&times;</button>
+      </div>
+    </div>
+
+    <div id="detalle-comanda-destino" style="padding: 14px 16px; border-radius: var(--radius-md); font-size: 1.2rem; font-weight: 900; margin-bottom: 16px;"></div>
+
+    <div style="margin-bottom: 18px;">
+      <div style="font-size: 0.92rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px;">
+        Detalle de Productos a Preparar
+      </div>
+      <ul id="detalle-comanda-items" class="kitchen-items-list" style="margin-bottom: 0; background: var(--surface-warm); padding: 10px 16px; border-radius: var(--radius-md); border: 1.5px solid var(--border-color);"></ul>
+    </div>
+
+    <form method="post" id="form-modal-comanda-accion" action="">
+      {% csrf_token %}
+      <div class="modal-actions" style="justify-content: space-between; gap: 12px;">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-detalle-comanda');">Cerrar</button>
+        <button type="submit" id="btn-modal-comanda-accion" class="btn-touch btn-touch-lg" style="flex: 1;"></button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const comandasCocinaMap = {
+    {% for p in pedidos_pendientes %}
+    "{{ p.id_pedido }}": {
+      id_pedido: {{ p.id_pedido }},
+      estado: "{{ p.estado|escapejs }}",
+      hora: "{{ p.fecha_registro|date:'H:i:s'|escapejs }}",
+      local: "{{ p.venta.nombre_punto_venta|escapejs }}",
+      mesa: "{% with asig=p.asignacion_activa %}{% if asig %}MESA {{ asig.mesa.codigo_grupo|escapejs }}{% else %}Retiro en Barra{% endif %}{% endwith %}",
+      url_iniciar: "{% url 'iniciar_preparacion' p.id_pedido %}",
+      url_preparado: "{% url 'marcar_preparado' p.id_pedido %}",
+      items: [
+        {% for d in p.items_cocina %}
+        {
+          cantidad: {{ d.cantidad }},
+          nombre: "{{ d.producto.nombre|escapejs }}",
+          observacion: "{{ d.observacion|default:''|escapejs }}"
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+      ]
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  };
+
+  function abrirDetalleComanda(pedidoId, ev) {
+    if (ev && ev.target && ev.target.closest('button, form, a')) {
+      return;
+    }
+    const info = comandasCocinaMap[String(pedidoId)];
+    if (!info) return;
+
+    document.getElementById('titulo-modal-comanda').textContent = 'Comanda #' + info.id_pedido;
+    document.getElementById('detalle-comanda-meta').textContent = info.local + ' · Ingreso ' + info.hora;
+
+    const badge = document.getElementById('detalle-comanda-badge');
+    const destino = document.getElementById('detalle-comanda-destino');
+    const form = document.getElementById('form-modal-comanda-accion');
+    const btn = document.getElementById('btn-modal-comanda-accion');
+
+    const esPreparando = info.estado === 'EN_PREPARACION';
+    if (esPreparando) {
+      badge.className = 'kitchen-card-badge badge-preparando-card';
+      badge.textContent = '🔥 EN PREPARACIÓN';
+      destino.style.background = '#E3F2FD';
+      destino.style.border = '1.5px solid #1976D2';
+      destino.style.color = '#0D47A1';
+      form.action = info.url_preparado;
+      btn.className = 'btn-touch btn-safari-primary btn-touch-lg';
+      btn.textContent = '✔ MARCAR COMO LISTO / PREPARADO';
+    } else {
+      badge.className = 'kitchen-card-badge badge-pendiente-card';
+      badge.textContent = 'PENDIENTE';
+      destino.style.background = 'var(--badge-pendiente-bg)';
+      destino.style.border = '1.5px solid var(--safari-gold)';
+      destino.style.color = 'var(--safari-dark)';
+      form.action = info.url_iniciar;
+      btn.className = 'btn-touch btn-safari-preparando btn-touch-lg';
+      btn.textContent = '🔥 PREPARANDO';
+    }
+
+    destino.textContent = (info.mesa.startsWith('MESA') ? '🍽️ Destino: ' : '⚡ Destino: ') + info.mesa;
+
+    const lista = document.getElementById('detalle-comanda-items');
+    lista.innerHTML = '';
+    (info.items || []).forEach(it => {
+      const li = document.createElement('li');
+      li.className = 'kitchen-item-row';
+      const row = document.createElement('div');
+      row.innerHTML = '';
+      const qtySpan = document.createElement('span');
+      qtySpan.textContent = it.cantidad + 'x ';
+      const nameStrong = document.createElement('strong');
+      nameStrong.textContent = it.nombre;
+      row.appendChild(qtySpan);
+      row.appendChild(nameStrong);
+      li.appendChild(row);
+      if (it.observacion) {
+        const obs = document.createElement('div');
+        obs.className = 'kitchen-item-obs';
+        obs.textContent = '⚠️ NOTA: "' + it.observacion + '"';
+        li.appendChild(obs);
+      }
+      lista.appendChild(li);
+    });
+
+    SafariUI.openModal('modal-detalle-comanda');
+  }
+
+  let pedidosCocinaActuales = [{% for p in pedidos_pendientes %}{{ p.id_pedido }}{% if not forloop.last %}, {% endif %}{% endfor %}];
+  let estadosCocinaActuales = {
+    {% for p in pedidos_pendientes %}"{{ p.id_pedido }}": "{{ p.estado|escapejs }}"{% if not forloop.last %}, {% endif %}{% endfor %}
+  };
+  let mesasCocinaActuales = {
+    {% for p in pedidos_pendientes %}"{{ p.id_pedido }}": "{% with asig=p.asignacion_activa %}{% if asig %}MESA {{ asig.mesa.codigo_grupo|escapejs }}{% else %}Retiro en Barra{% endif %}{% endwith %}"{% if not forloop.last %}, {% endif %}{% endfor %}
+  };
+  let preparadosSigActual = [
+    {% for p in pedidos_preparados %}"{{ p.id_pedido }}:{% with asig=p.asignacion_activa %}{% if asig %}MESA {{ asig.mesa.codigo_grupo|escapejs }}{% else %}Retiro en Barra{% endif %}{% endwith %}"{% if not forloop.last %}, {% endif %}{% endfor %}
+  ];
+  let recargaCocinaPendiente = false;
+  let alertaCancelacionAbierta = false;
+
+  setInterval(() => {
+    fetch("{% url 'api_pedidos_pendientes' %}", { headers: { 'Cache-Control': 'no-cache' } })
+      .then(res => res.json())
+      .then(data => {
+        const pedidos = data.pedidos || [];
+        const cancelados = (data.cancelados_recientes || []).filter(c => pedidosCocinaActuales.includes(c.id_pedido));
+        const nuevosIds = pedidos.map(p => p.id_pedido);
+        const recienLlegados = pedidos.filter(p => !pedidosCocinaActuales.includes(p.id_pedido));
+        const nuevosEstados = {};
+        const nuevasMesas = {};
+        const cambiosMesa = [];
+        pedidos.forEach(p => {
+          const k = String(p.id_pedido);
+          nuevosEstados[k] = p.estado;
+          nuevasMesas[k] = p.mesa;
+          if (pedidosCocinaActuales.includes(p.id_pedido) && mesasCocinaActuales[k] && mesasCocinaActuales[k] !== p.mesa) {
+            cambiosMesa.push(p);
+          }
+        });
+        const cambioEstados = JSON.stringify(nuevosEstados) !== JSON.stringify(estadosCocinaActuales);
+        const cambioMesas = JSON.stringify(nuevasMesas) !== JSON.stringify(mesasCocinaActuales);
+        const cambioPreparados = JSON.stringify(data.preparados_sig || []) !== JSON.stringify(preparadosSigActual);
+
+        if (cancelados.length > 0 && !alertaCancelacionAbierta) {
+          alertaCancelacionAbierta = true;
+          const c = cancelados[0];
+          pedidosCocinaActuales = nuevosIds;
+          estadosCocinaActuales = nuevosEstados;
+          mesasCocinaActuales = nuevasMesas;
+          preparadosSigActual = data.preparados_sig || [];
+          SafariUI.playChime('new');
+          SafariUI.alert({
+            title: '¡Comanda cancelada!',
+            text: cancelados.length === 1
+              ? 'Comanda #' + c.id_pedido + ' (' + c.mesa + ') fue CANCELADA. Detener preparación. Motivo: ' + c.motivo
+              : cancelados.length + ' comandas fueron CANCELADAS. Detener preparación.',
+            icon: 'error',
+            confirmButtonText: 'Entendido, actualizar',
+            confirmButtonColor: '#C62828'
+          }).then(() => {
+            location.reload();
+          });
+          return;
+        }
+
+        if (recienLlegados.length > 0) {
+          const p = recienLlegados[0];
+          const msg = recienLlegados.length === 1
+            ? '👨‍🍳 ¡Nueva comanda #' + p.id_pedido + ' (' + p.mesa + ')!'
+            : '👨‍🍳 ¡' + recienLlegados.length + ' nuevas comandas en cocina!';
+          if (SafariUI.hasOpenModal()) {
+            SafariUI.showToast(msg, 'warning');
+            SafariUI.playChime('new');
+            pedidosCocinaActuales = nuevosIds;
+            estadosCocinaActuales = nuevosEstados;
+            mesasCocinaActuales = nuevasMesas;
+            preparadosSigActual = data.preparados_sig || [];
+            recargaCocinaPendiente = true;
+            return;
+          }
+          try {
+            sessionStorage.setItem('safari_pending_toast', JSON.stringify({ message: msg, type: 'warning', kind: 'new' }));
+          } catch (e) {}
+          location.reload();
+          return;
+        }
+
+        if (cambiosMesa.length > 0) {
+          const c = cambiosMesa[0];
+          const msgMesa = cambiosMesa.length === 1
+            ? '🔀 Cambio de mesa: Comanda #' + c.id_pedido + ' ahora es ' + c.mesa
+            : '🔀 Cambio de mesa en ' + cambiosMesa.length + ' comandas de cocina.';
+          if (SafariUI.hasOpenModal()) {
+            SafariUI.showToast(msgMesa, 'info');
+            SafariUI.playChime('new');
+            pedidosCocinaActuales = nuevosIds;
+            estadosCocinaActuales = nuevosEstados;
+            mesasCocinaActuales = nuevasMesas;
+            preparadosSigActual = data.preparados_sig || [];
+            recargaCocinaPendiente = true;
+            return;
+          }
+          try {
+            sessionStorage.setItem('safari_pending_toast', JSON.stringify({ message: msgMesa, type: 'info', kind: 'new' }));
+          } catch (e) {}
+          location.reload();
+          return;
+        }
+
+        if (JSON.stringify(nuevosIds) !== JSON.stringify(pedidosCocinaActuales) || cambioEstados || cambioMesas || cambioPreparados) {
+          if (SafariUI.hasOpenModal()) {
+            recargaCocinaPendiente = true;
+          } else {
+            location.reload();
+          }
+        }
+      })
+      .catch(err => console.log('Sondeo Cocina:', err));
+  }, 5000);
+
+  document.addEventListener('click', function () {
+    if (recargaCocinaPendiente && !SafariUI.hasOpenModal()) {
+      location.reload();
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,342 @@
+{% extends 'base.html' %}
+
+{% block title %}Gestión de Usuarios y Roles{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+  <div>
+    <h1 class="page-heading">Administración de Usuarios y Perfiles</h1>
+    <p class="page-subtitle">Administración de cuentas del personal, perfiles de acceso y estado de actividad.</p>
+  </div>
+  <button type="button" class="btn-touch btn-safari-primary" onclick="SafariUI.openModal('modal-crear-usuario');">
+    ➕ Nuevo Usuario
+  </button>
+</div>
+
+<!-- Modal Crear Usuario -->
+<div id="modal-crear-usuario" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-usuario">
+  <div class="modal-dialog">
+    <div class="card-box-header">
+      <h2 class="card-title" id="titulo-modal-usuario">Registrar Nuevo Usuario</h2>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-crear-usuario');">&times;</button>
+    </div>
+    <form method="post" data-validate="true" id="form-crear-usuario">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="crear">
+
+      <div class="form-group">
+        <label class="form-label" for="u-username">Nombre de Usuario (Login):<span class="req-mark">*</span></label>
+        <input
+          type="text"
+          id="u-username"
+          name="username"
+          class="form-control touch-input"
+          required
+          minlength="3"
+          maxlength="30"
+          data-live="true"
+          pattern="[a-zA-Z0-9_]+"
+          placeholder="Ej: cajero_central"
+          data-msg-required="Ingrese un nombre de usuario."
+          data-msg-minlength="Debe tener entre 3 y 30 caracteres."
+          data-msg-pattern="Use solo letras, números y guión bajo (_) sin espacios."
+        >
+        <span class="field-hint">3 a 30 caracteres: letras, números y guión bajo (_).</span>
+        <div class="field-error" data-for="u-username"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="u-nombre">Nombre Completo del Trabajador:<span class="req-mark">*</span></label>
+        <input
+          type="text"
+          id="u-nombre"
+          name="nombre_completo"
+          class="form-control touch-input"
+          required
+          minlength="3"
+          maxlength="80"
+          data-live="true"
+          placeholder="Ej: Juan Carlos Soto"
+          data-msg-required="Ingrese el nombre completo del trabajador."
+          data-msg-minlength="Debe ingresar al menos 3 caracteres."
+        >
+        <div class="field-error" data-for="u-nombre"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="u-password">Contraseña Inicial:<span class="req-mark">*</span></label>
+        <input
+          type="password"
+          id="u-password"
+          name="password"
+          class="form-control touch-input"
+          required
+          minlength="8"
+          maxlength="64"
+          placeholder="Mínimo 8 caracteres"
+          data-msg-required="Ingrese una contraseña inicial."
+          data-msg-minlength="La contraseña debe tener al menos 8 caracteres."
+        >
+        <span class="field-hint">Mínimo 8 caracteres (se recomienda combinar mayúsculas, minúsculas y números).</span>
+        <div class="field-error" data-for="u-password"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="u-password-confirm">Confirmar Contraseña:<span class="req-mark">*</span></label>
+        <input
+          type="password"
+          id="u-password-confirm"
+          name="password_confirm"
+          class="form-control touch-input"
+          required
+          minlength="8"
+          maxlength="64"
+          data-match="u-password"
+          data-live="true"
+          placeholder="Repita la contraseña"
+          data-msg-required="Debe confirmar la contraseña."
+          data-msg-match="Las contraseñas no coinciden."
+        >
+        <div class="field-error" data-for="u-password-confirm"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="u-rol">Perfil / Rol Operativo:<span class="req-mark">*</span></label>
+        <select id="u-rol" name="rol" class="form-control touch-input" required data-msg-required="Debe seleccionar un rol operativo.">
+          <option value="">-- Seleccionar Rol --</option>
+          {% for r in roles %}
+          <option value="{{ r.id_rol }}">{{ r.nombre_rol }} ({{ r.descripcion }})</option>
+          {% endfor %}
+        </select>
+        <div class="field-error" data-for="u-rol"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="u-pv">Punto de Venta Asignado:</label>
+        <select id="u-pv" name="punto_venta" class="form-control touch-input">
+          <option value="">-- Sin punto fijo (o aplica a todos) --</option>
+          {% for pv in puntos_venta %}
+          <option value="{{ pv.id_punto_venta }}">{{ pv.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-crear-usuario');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-safari-primary">✔ Crear Usuario</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Tabla de Usuarios Registrados -->
+<div class="card-box">
+  <div class="catalog-filters" style="margin-bottom: 16px;">
+    <div class="search-field-group">
+      <select id="campo-busqueda-usuarios" class="form-control touch-input search-field-select" aria-label="Campo a buscar" onchange="aplicarFiltrosUsuarios()">
+        <option value="TODOS">Todos los campos</option>
+        <option value="nombre">Nombre completo</option>
+        <option value="usuario">Usuario</option>
+        <option value="rol">Rol</option>
+        <option value="local">Punto de venta</option>
+        <option value="estado">Estado</option>
+      </select>
+      <input type="search" id="buscador-usuarios" class="form-control touch-input search-field-input" maxlength="60" placeholder="🔍 Buscar usuario, rol o local..." aria-label="Buscar usuarios" oninput="aplicarFiltrosUsuarios()">
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table" id="tabla-usuarios" data-paginate="true" data-page-size="10">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nombre Completo</th>
+          <th>Usuario</th>
+          <th>Rol</th>
+          <th>Punto de Venta</th>
+          <th>Estado</th>
+          <th style="text-align: right;">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in usuarios %}
+        <tr class="usuario-row"
+            data-nombre="{{ u.nombre_completo|lower }}"
+            data-usuario="{{ u.username|lower }}"
+            data-rol="{{ u.rol.nombre_rol|default:'sin rol'|lower }}"
+            data-local="{{ u.punto_venta.nombre|default:'global / parque'|lower }}"
+            data-estado="{% if u.activo %}activo{% else %}inactivo{% endif %}"
+            {% if not u.activo %}style="opacity: 0.65; background-color: var(--surface-warm);"{% endif %}>
+          <td>#{{ u.id_usuario }}</td>
+          <td><strong>{{ u.nombre_completo }}</strong></td>
+          <td><code>{{ u.username }}</code></td>
+          <td>
+            <span style="display: inline-block; padding: 5px 12px; border-radius: 12px; font-weight: 800; font-size: 0.85rem; background: var(--surface-warm); border: 1px solid var(--border-color);">
+              {{ u.rol.nombre_rol|default:"Sin Rol" }}
+            </span>
+          </td>
+          <td>{{ u.punto_venta.nombre|default:"Global / Parque" }}</td>
+          <td>
+            {% if u.activo %}
+              <span style="color: var(--safari-green-deep); font-weight: 800;">● Activo</span>
+            {% else %}
+              <span style="color: var(--safari-red); font-weight: 800;">○ Inactivo</span>
+            {% endif %}
+          </td>
+          <td style="text-align: right;">
+            <div class="action-btn-group">
+              <button type="button" class="btn-touch btn-outline btn-table-action" onclick="abrirModalEditarUsuario('{{ u.id_usuario }}', '{{ u.username|escapejs }}', '{{ u.nombre_completo|escapejs }}', '{{ u.rol_id|default:'' }}', '{{ u.punto_venta_id|default:'' }}')">
+                ✏️ Editar
+              </button>
+              <button type="button" class="btn-touch btn-outline btn-table-action" onclick="abrirModalResetPass('{{ u.id_usuario }}', '{{ u.username|escapejs }}')">
+                🔑 Clave
+              </button>
+              {% if u.id_usuario != user.id_usuario %}
+              <form method="post" style="display: inline;"
+                    {% if u.activo %}
+                    data-confirm-title="¿Desactivar usuario?"
+                    data-confirm-msg="El usuario '{{ u.username }}' dejará de tener acceso hasta ser reactivado."
+                    data-confirm-icon="warning"
+                    data-confirm-btn="Sí, desactivar"
+                    data-confirm-color="#C62828"
+                    {% endif %}>
+                {% csrf_token %}
+                <input type="hidden" name="action" value="toggle_activo">
+                <input type="hidden" name="user_id" value="{{ u.id_usuario }}">
+                {% if u.activo %}
+                  <button type="submit" class="btn-touch btn-danger btn-table-action">
+                    Desactivar
+                  </button>
+                {% else %}
+                  <button type="submit" class="btn-touch btn-success btn-table-action">
+                    Reactivar
+                  </button>
+                {% endif %}
+              </form>
+              {% else %}
+                <span style="color: var(--text-muted); font-size: 0.86rem; font-style: italic; align-self: center;">En sesión</span>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Editar Usuario -->
+<div id="modal-editar-usuario" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-edit-u">
+  <div class="modal-dialog">
+    <div class="card-box-header">
+      <h2 class="card-title" id="titulo-modal-edit-u">Editar Usuario</h2>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-editar-usuario');">&times;</button>
+    </div>
+    <form method="post" data-validate="true" id="form-editar-usuario">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="editar_usuario">
+      <input type="hidden" name="user_id" id="edit-u-id">
+      <p id="edit-u-username-lbl" style="font-weight: 900; color: var(--safari-dark); margin-bottom: 14px;"></p>
+
+      <div class="form-group">
+        <label class="form-label" for="edit-u-nombre">Nombre Completo:<span class="req-mark">*</span></label>
+        <input type="text" id="edit-u-nombre" name="nombre_completo" class="form-control touch-input" required minlength="3" maxlength="80" data-live="true" data-msg-required="Ingrese el nombre completo." data-msg-minlength="Mínimo 3 caracteres.">
+        <div class="field-error" data-for="edit-u-nombre"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="edit-u-rol">Perfil / Rol Operativo:<span class="req-mark">*</span></label>
+        <select id="edit-u-rol" name="rol" class="form-control touch-input" required data-msg-required="Seleccione un rol.">
+          {% for r in roles %}
+          <option value="{{ r.id_rol }}">{{ r.nombre_rol }} ({{ r.descripcion }})</option>
+          {% endfor %}
+        </select>
+        <div class="field-error" data-for="edit-u-rol"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="edit-u-pv">Punto de Venta Asignado:</label>
+        <select id="edit-u-pv" name="punto_venta" class="form-control touch-input">
+          <option value="">-- Sin punto fijo (aplica a todos) --</option>
+          {% for pv in puntos_venta %}
+          <option value="{{ pv.id_punto_venta }}">{{ pv.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-editar-usuario');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-safari-primary">✔ Guardar Cambios</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Restablecer Contraseña -->
+<div id="modal-reset-password" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-reset-pass">
+  <div class="modal-dialog" style="max-width: 480px;">
+    <div class="card-box-header">
+      <h2 class="card-title" id="titulo-modal-reset-pass">Restablecer Contraseña</h2>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-reset-password');">&times;</button>
+    </div>
+    <form method="post" data-validate="true" id="form-reset-password">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="reset_password">
+      <input type="hidden" name="user_id" id="reset-u-id">
+      <p id="reset-u-username-lbl" style="font-weight: 900; color: var(--safari-dark); margin-bottom: 14px;"></p>
+
+      <div class="form-group">
+        <label class="form-label" for="reset-u-pass">Nueva Contraseña:<span class="req-mark">*</span></label>
+        <input type="password" id="reset-u-pass" name="password" class="form-control touch-input" required minlength="8" maxlength="64" placeholder="Mínimo 8 caracteres" data-msg-required="Ingrese la nueva contraseña." data-msg-minlength="Mínimo 8 caracteres.">
+        <div class="field-error" data-for="reset-u-pass"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="reset-u-pass-confirm">Confirmar Nueva Contraseña:<span class="req-mark">*</span></label>
+        <input type="password" id="reset-u-pass-confirm" name="password_confirm" class="form-control touch-input" required minlength="8" maxlength="64" data-match="reset-u-pass" data-live="true" placeholder="Repita la contraseña" data-msg-required="Confirme la contraseña." data-msg-match="Las contraseñas no coinciden.">
+        <div class="field-error" data-for="reset-u-pass-confirm"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-reset-password');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-danger">🔑 Actualizar Contraseña</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function abrirModalEditarUsuario(id, username, nombre, rolId, pvId) {
+    document.getElementById('edit-u-id').value = id;
+    document.getElementById('edit-u-username-lbl').innerText = 'Cuenta: @' + username;
+    document.getElementById('edit-u-nombre').value = nombre;
+    document.getElementById('edit-u-rol').value = rolId || '';
+    document.getElementById('edit-u-pv').value = pvId || '';
+    SafariUI.openModal('modal-editar-usuario');
+  }
+
+  function abrirModalResetPass(id, username) {
+    document.getElementById('reset-u-id').value = id;
+    document.getElementById('reset-u-username-lbl').innerText = 'Restableciendo clave de: @' + username;
+    document.getElementById('reset-u-pass').value = '';
+    document.getElementById('reset-u-pass-confirm').value = '';
+    SafariUI.openModal('modal-reset-password');
+  }
+
+  function aplicarFiltrosUsuarios() {
+    const campo = (document.getElementById('campo-busqueda-usuarios') || {}).value || 'TODOS';
+    const q = ((document.getElementById('buscador-usuarios') || {}).value || '').toLowerCase().trim();
+    document.querySelectorAll('.usuario-row').forEach(row => {
+      let haystack = (row.dataset.nombre || '') + ' ' + (row.dataset.usuario || '') + ' ' + (row.dataset.rol || '') + ' ' + (row.dataset.local || '') + ' ' + (row.dataset.estado || '');
+      if (campo === 'nombre') haystack = row.dataset.nombre || '';
+      else if (campo === 'usuario') haystack = row.dataset.usuario || '';
+      else if (campo === 'rol') haystack = row.dataset.rol || '';
+      else if (campo === 'local') haystack = row.dataset.local || '';
+      else if (campo === 'estado') haystack = row.dataset.estado || '';
+      row.dataset.filterHidden = (!q || haystack.includes(q)) ? '0' : '1';
+    });
+    const tbl = document.getElementById('tabla-usuarios');
+    if (tbl && tbl._paginator) tbl._paginator.refresh(true);
+  }
+</script>
+{% endblock %}

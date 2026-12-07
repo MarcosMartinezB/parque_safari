@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Acceso Denegado (403){% endblock %}
+
+{% block content %}
+<div class="error-page-wrap">
+  <div class="error-page-card" style="border-top-color: var(--safari-red);">
+    <img src="{% static 'img/logo_parque_safari.png' %}" alt="Parque Safari" style="height: 76px; margin-bottom: 12px; object-fit: contain;">
+    <div style="font-size: 3.5rem; margin-bottom: 8px;">🔒</div>
+    <h1 style="font-size: 2rem; font-weight: 900; color: var(--safari-dark); margin-bottom: 10px;">Acceso Denegado (403)</h1>
+    <p style="color: var(--text-muted); font-size: 1.08rem; margin-bottom: 26px;">
+      Tu perfil operativo no cuenta con permisos para acceder a este módulo.<br>
+      Si requieres autorización, solicita asistencia al Administrador de Parque Safari.
+    </p>
+    <a href="{% url 'home' %}" class="btn-touch btn-safari-primary btn-touch-lg" style="width: 100%;">
+      🏠 Volver a Mi Panel
+    </a>
+  </div>
+</div>
+{% endblock %}

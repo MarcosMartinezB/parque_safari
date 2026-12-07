@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+
+{% block title %}Consumos Internos del Personal (Fiado) - Parque Safari{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+  <div>
+    <h1 class="page-heading">Consumo Interno del Personal ("Fiado")</h1>
+    <p class="page-subtitle">
+      Registro y saldo acumulado de consumos solicitados por trabajadores del parque.
+    </p>
+  </div>
+  <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+    <a id="btn-export-fiado-csv" href="{% url 'exportar_consumos_internos_csv' %}{% if trabajador_seleccionado %}?trabajador_id={{ trabajador_seleccionado.id_usuario }}{% endif %}" class="btn-touch btn-safari-primary">
+      📥 Exportar Excel (CSV)
+    </a>
+    <div style="background: var(--badge-pendiente-bg); padding: 14px 22px; border-radius: var(--radius-md); border-left: 6px solid var(--safari-gold); border: 1.5px solid var(--safari-gold);">
+      <span style="font-size: 0.88rem; font-weight: 800; color: var(--badge-pendiente-text);">DEUDA TOTAL ACUMULADA:</span>
+      <div style="font-size: 1.8rem; font-weight: 900; color: var(--safari-dark);">${{ total_general_fiado|floatformat:0 }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= FILTRO POR TRABAJADOR ================= -->
+<div class="card-box" style="margin-bottom: 22px; padding: 16px 20px;">
+  <form method="get" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+    <div class="form-group" style="flex: 1; min-width: 240px; margin-bottom: 0;">
+      <label class="form-label" for="filtro-trabajador" style="font-size: 0.92rem;">Filtrar por Trabajador:</label>
+      <select id="filtro-trabajador" name="trabajador_id" class="form-control touch-input" onchange="this.form.submit()">
+        <option value="">-- Todos los trabajadores --</option>
+        {% for t in todos_trabajadores %}
+          <option value="{{ t.id_usuario }}" {% if trabajador_seleccionado and trabajador_seleccionado.id_usuario == t.id_usuario %}selected{% endif %}>
+            {{ t.nombre_completo }} ({{ t.username }})
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="search-field-group">
+      <select id="campo-busqueda-fiado" class="form-control touch-input search-field-select" aria-label="Campo a buscar" onchange="filtrarTablaFiado()">
+        <option value="TODOS">Todos los campos</option>
+        <option value="trabajador">Trabajador</option>
+        <option value="usuario">Usuario</option>
+        <option value="rol">Rol</option>
+        <option value="local">Local / Cajero</option>
+      </select>
+      <input type="search" id="buscador-fiado" class="form-control touch-input search-field-input" maxlength="60" placeholder="🔍 Escriba para buscar..." oninput="filtrarTablaFiado()">
+    </div>
+    {% if trabajador_seleccionado %}
+    <a href="{% url 'consumos_internos_panel' %}" class="btn-touch btn-secondary">Limpiar Filtro</a>
+    {% endif %}
+  </form>
+</div>
+
+<!-- ================= RESUMEN DE SALDOS POR TRABAJADOR ================= -->
+<div class="card-box" style="margin-bottom: 28px;">
+  <div class="card-box-header">
+    <h2 class="card-title">Saldos Acumulados por Trabajador</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="data-table" id="tabla-fiado-saldos" data-paginate="true" data-page-size="10">
+      <thead>
+        <tr>
+          <th>Trabajador</th>
+          <th>Usuario</th>
+          <th>Rol</th>
+          <th>Punto de Venta Base</th>
+          <th>Cantidad de Compras</th>
+          <th>Monto Total Acumulado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in trabajadores %}
+        <tr class="fiado-row"
+            data-trabajador="{{ t.nombre_completo|lower }}"
+            data-usuario="{{ t.username|lower }}"
+            data-rol="{{ t.rol.nombre_rol|default:'sin rol'|lower }}"
+            data-local="{{ t.punto_venta.nombre|default:'global'|lower }}"
+            data-texto="{{ t.nombre_completo|lower }} {{ t.username|lower }} {{ t.rol.nombre_rol|default:''|lower }} {{ t.punto_venta.nombre|default:'global'|lower }}">
+          <td><strong>{{ t.nombre_completo }}</strong></td>
+          <td><code>{{ t.username }}</code></td>
+          <td><span style="font-weight: 800; background: var(--surface-warm); border: 1px solid var(--border-color); padding: 4px 10px; border-radius: 8px;">{{ t.rol.nombre_rol|default:"Sin Rol" }}</span></td>
+          <td>{{ t.punto_venta.nombre|default:"Global" }}</td>
+          <td>{{ t.cantidad_consumos }} consumos</td>
+          <td style="font-weight: 900; font-size: 1.22rem; color: {% if t.total_consumido %}var(--safari-red){% else %}var(--text-muted){% endif %};">
+            ${{ t.total_consumido|default:0|floatformat:0 }}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No hay trabajadores registrados.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ================= HISTORIAL DETALLADO DE CONSUMOS INTERNOS ================= -->
+<div class="card-box">
+  <div class="card-box-header">
+    <h3 class="card-title">Últimos Consumos Registrados</h3>
+  </div>
+  <div class="table-responsive">
+    <table class="data-table" id="tabla-fiado-historial" data-paginate="true" data-page-size="10">
+      <thead>
+        <tr>
+          <th>ID Venta</th>
+          <th>Fecha y Hora</th>
+          <th>Trabajador (Cliente Interno)</th>
+          <th>Cajero Emisor</th>
+          <th>Detalle de Productos</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in consumos_recientes %}
+        <tr class="fiado-row"
+            data-trabajador="{{ v.usuario_consumidor.nombre_completo|lower }}"
+            data-usuario="{{ v.usuario_consumidor.username|lower }}"
+            data-rol="{{ v.usuario_consumidor.rol.nombre_rol|default:'sin rol'|lower }}"
+            data-local="{% if v.caja %}{{ v.caja.usuario.nombre_completo|lower }} {{ v.caja.punto_venta.nombre|lower }}{% else %}{{ v.nombre_punto_venta|lower }}{% endif %}"
+            data-texto="{{ v.usuario_consumidor.nombre_completo|lower }} {{ v.usuario_consumidor.username|lower }} {% if v.caja %}{{ v.caja.usuario.nombre_completo|lower }}{% endif %}">
+          <td><strong>#{{ v.id_venta }}</strong></td>
+          <td>{{ v.fecha_hora|date:"d/m/Y H:i:s" }}</td>
+          <td><strong style="color: var(--safari-dark);">{{ v.usuario_consumidor.nombre_completo }}</strong></td>
+          <td>{% if v.caja %}{{ v.caja.usuario.nombre_completo }}{% else %}—{% endif %}</td>
+          <td>
+            <ul style="list-style: none; padding: 0; font-size: 0.95rem;">
+              {% for d in v.detalles.all %}
+              <li>• {{ d.cantidad }}x {{ d.producto.nombre }} (${{ d.subtotal|floatformat:0 }})</li>
+              {% endfor %}
+            </ul>
+          </td>
+          <td style="font-weight: 900; font-size: 1.15rem; color: var(--safari-red);">${{ v.total|floatformat:0 }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">No se registran consumos internos pendientes.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  function filtrarTablaFiado() {
+    const campo = (document.getElementById('campo-busqueda-fiado') || {}).value || 'TODOS';
+    const val = ((document.getElementById('buscador-fiado') || {}).value || '').toLowerCase().trim();
+    document.querySelectorAll('.fiado-row').forEach(row => {
+      let haystack = (row.dataset.texto || '') + ' ' + (row.dataset.rol || '') + ' ' + (row.dataset.local || '');
+      if (campo === 'trabajador') haystack = row.dataset.trabajador || '';
+      else if (campo === 'usuario') haystack = row.dataset.usuario || '';
+      else if (campo === 'rol') haystack = row.dataset.rol || '';
+      else if (campo === 'local') haystack = row.dataset.local || '';
+      row.dataset.filterHidden = (!val || haystack.includes(val)) ? '0' : '1';
+    });
+    ['tabla-fiado-saldos', 'tabla-fiado-historial'].forEach(id => {
+      const tbl = document.getElementById(id);
+      if (tbl && tbl._paginator) tbl._paginator.refresh(true);
+    });
+  }
+</script>
+{% endblock %}

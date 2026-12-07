@@ -1,0 +1,1304 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Terminal POS Táctil - Parque Safari{% endblock %}
+
+{% block content %}
+<div class="pos-layout">
+
+  <!-- ================= SECCIÓN IZQUIERDA: CATÁLOGO Y PRODUCTOS ================= -->
+  <section class="pos-catalog-section">
+    <!-- Filtros Táctiles de Categorías -->
+    <div class="catalog-filters">
+      <button type="button" class="filter-chip active" onclick="filtrarCategoria('TODOS', this)">
+        🍽️ Todos ({{ productos|length }})
+      </button>
+      {% if tiene_cocina %}
+      <button type="button" class="filter-chip" onclick="filtrarCategoria('ELABORACION_PROPIA', this)">
+        👨‍🍳 Cocina / Elaboración
+      </button>
+      {% endif %}
+      {% if tiene_terminados %}
+      <button type="button" class="filter-chip" onclick="filtrarCategoria('TERMINADO', this)">
+        🥤 Bebidas y Snacks
+      </button>
+      {% endif %}
+      {% if tiene_tickets %}
+      <button type="button" class="filter-chip" onclick="filtrarCategoria('TICKET_ACTIVIDAD', this)">
+        🎟️ Tickets y Tours
+      </button>
+      {% endif %}
+      <div style="flex: 1; min-width: 200px;">
+        <input type="search" id="buscador-producto" class="form-control touch-input" maxlength="60" placeholder="🔍 Buscar producto..." aria-label="Buscar producto" oninput="filtrarTexto(this.value)">
+      </div>
+    </div>
+
+    <!-- Grilla Táctil de Productos -->
+    <div class="product-grid" id="product-grid">
+      {% for p in productos %}
+      <div class="product-touch-card"
+           role="button"
+           tabindex="0"
+           data-id="{{ p.id_producto }}"
+           data-nombre="{{ p.nombre }}"
+           data-precio="{{ p.precio }}"
+           data-tipo="{{ p.tipo_producto }}"
+           onclick="agregarAlCarrito(this)"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();agregarAlCarrito(this);}">
+        <div>
+          <span class="product-card-badge {% if p.tipo_producto == 'ELABORACION_PROPIA' %}badge-cocina{% elif p.tipo_producto == 'TERMINADO' %}badge-terminado{% else %}badge-ticket{% endif %}">
+            {% if p.tipo_producto == 'ELABORACION_PROPIA' %}👨‍🍳 Cocina{% elif p.tipo_producto == 'TERMINADO' %}🥤 Barra{% else %}🎟️ Ticket{% endif %}
+          </span>
+          <div class="product-card-title">{{ p.nombre }}</div>
+        </div>
+        <div class="product-card-price">${{ p.precio|floatformat:0 }}</div>
+      </div>
+      {% empty %}
+      <div style="grid-column: 1 / -1; text-align: center; padding: 40px 20px; color: var(--text-muted);">
+        <p style="font-size: 1.15rem; font-weight: 800;">No hay productos activos disponibles en este local.</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ================= SECCIÓN DERECHA: CARRITO DE VENTA ================= -->
+  <aside class="pos-cart-section">
+    <div class="cart-header">
+      <div>
+        <h2 style="font-size: 1.25rem; font-weight: 900; letter-spacing: 0.4px;">🛒 Orden de Venta <span id="cart-count-badge" style="font-size: 0.9rem; font-weight: 800; opacity: 0.9;">(0 ítems)</span></h2>
+        <span style="font-size: 0.9rem; opacity: 0.92;">Caja #{{ caja.id_caja }} · {{ caja.usuario.nombre_completo }}</span>
+      </div>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        {% if tiene_mesas %}
+        <button type="button" id="btn-cuentas-mesa" class="btn-touch btn-safari-primary btn-table-action" onclick="abrirModalCuentasMesa()">
+          🧾 Cuentas (<span id="cuentas-mesa-count">{{ cuentas_mesa_pendientes|length }}</span>)
+        </button>
+        {% endif %}
+        <button type="button" class="btn-touch btn-outline btn-table-action" style="background: #FFFFFF;" onclick="SafariUI.openModal('modal-ultimas-ventas')">
+          🧾 Turno ({{ ultimas_ventas_turno|length }})
+        </button>
+        <button type="button" class="btn-touch btn-danger btn-table-action" onclick="confirmarVaciarCarrito()">
+          🗑️ Vaciar
+        </button>
+      </div>
+    </div>
+
+    <!-- Modalidad de Atención y Mesa -->
+    <div style="padding: 14px 16px; background: var(--surface-warm); border-bottom: 2px solid var(--border-color);">
+      {% if tiene_mesas %}
+      <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+        <button type="button" id="btn-modalidad-rapida" class="btn-touch btn-safari-primary" style="flex: 1; padding: 10px 12px;" onclick="setModalidad('VENTA_RAPIDA')">
+          ⚡ Venta Rápida (Barra)
+        </button>
+        <button type="button" id="btn-modalidad-mesa" class="btn-touch btn-outline" style="flex: 1; padding: 10px 12px;" onclick="setModalidad('CON_MESA')">
+          🍽️ Atención en Mesa
+        </button>
+      </div>
+
+      <div id="aviso-cocina-barra" style="display: none; background: var(--badge-pendiente-bg); color: var(--badge-pendiente-text); border: 1px solid var(--safari-gold); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 0.84rem; font-weight: 800; margin-top: 8px;">
+        💡 Incluye platos de cocina: si el cliente comerá en el salón, selecciona <strong>🍽️ Atención en Mesa</strong>.
+      </div>
+
+      <!-- Selector Táctil de Mesa -->
+      <div id="selector-mesa-container" style="display: none; margin-top: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px;">
+          <label class="form-label" for="select-mesa" style="font-size: 0.94rem; margin-bottom: 0;">
+            Seleccione la Mesa Asignada (A1 a H7):<span class="req-mark">*</span>
+          </label>
+          <button type="button" class="btn-touch btn-outline btn-table-action" style="padding: 4px 10px; font-size: 0.82rem; min-height: 32px;" title="Actualizar disponibilidad de mesas sin borrar el carrito" onclick="refrescarMesasPOS(true)">
+            🔄 Mesas
+          </button>
+        </div>
+        <select id="select-mesa" class="form-control touch-input" style="font-weight: 800; font-size: 1.08rem;" onchange="validarCampoSelect(this, 'Debe seleccionar una mesa disponible.'); sincronizarMesasExtraPOS();">
+          <option value="">-- Seleccionar Mesa Disponible --</option>
+          {% for m in mesas %}
+            <option value="{{ m.id_mesa }}" {% if m.ocupada or m.es_secundaria %}disabled style="color: #CF0202;"{% endif %}>
+              {% if m.es_secundaria %}
+                Mesa {{ m.numero_mesa }} (Unida a {{ m.mesa_principal_codigo }})
+              {% elif m.ocupada %}
+                Mesa {{ m.codigo_grupo }} (OCUPADA)
+              {% else %}
+                Mesa {{ m.codigo_grupo }} (Libre · {{ m.capacidad_total }} pers.)
+              {% endif %}
+            </option>
+          {% endfor %}
+        </select>
+        <div class="field-error" id="err-select-mesa"></div>
+
+        <button type="button" class="btn-touch btn-outline btn-table-action" style="margin-top: 8px; width: 100%;" onclick="toggleMesasExtraPOS()">
+          🔗 ¿Grupo grande? Unir mesas adicionales
+        </button>
+        <div id="panel-mesas-extra-pos" style="display: none; margin-top: 8px; background: #FFFFFF; border: 1.5px solid var(--border-color); border-radius: var(--radius-sm); padding: 10px; max-height: 150px; overflow-y: auto;">
+          <div style="font-size: 0.84rem; font-weight: 800; color: var(--text-muted); margin-bottom: 6px;">
+            Seleccione mesas libres para unir al pedido:
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px;" id="lista-mesas-extra-pos">
+            {% for m in mesas %}
+              {% if not m.ocupada and not m.es_secundaria and not m.tiene_unidas %}
+              <label class="filter-chip pos-mesa-extra-chip" data-mesa-id="{{ m.id_mesa }}" style="padding: 6px 10px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
+                <input type="checkbox" class="chk-mesa-extra-pos" value="{{ m.id_mesa }}">
+                <span>{{ m.numero_mesa }} ({{ m.capacidad }}p)</span>
+              </label>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <div style="background: var(--safari-green-light); border: 1.5px solid #B6D7B5; color: var(--safari-green-deep); padding: 10px 14px; border-radius: var(--radius-sm); font-weight: 800; font-size: 0.94rem; text-align: center;">
+        ⚡ Modalidad: Venta Rápida (Entrega Directa en Local)
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Lista Táctil de Ítems del Carrito -->
+    <div class="cart-items-list" id="cart-items-list">
+      <div id="cart-empty-message" style="text-align: center; color: var(--text-muted); padding: 44px 20px;">
+        <div style="font-size: 3rem; margin-bottom: 10px;">🛒</div>
+        <p style="font-weight: 800; font-size: 1.18rem; color: var(--safari-dark);">El carrito está vacío</p>
+        <p style="font-size: 0.95rem; margin-top: 6px;">Toque cualquier producto del catálogo para agregarlo a la orden.</p>
+      </div>
+    </div>
+
+    <!-- Pie del Carrito y Cobro -->
+    <div class="cart-footer">
+      <div id="pos-error-banner" class="inline-banner-error" role="alert"></div>
+
+      <div id="cart-descuento-row" style="display: none; justify-content: space-between; font-size: 0.92rem; font-weight: 800; color: var(--safari-green-deep); margin-bottom: 4px;">
+        <span>Descuento convenio aplicado:</span>
+        <span id="cart-descuento-amount">-$0</span>
+      </div>
+
+      <div class="cart-total-row">
+        <span class="cart-total-label">TOTAL:</span>
+        <span class="cart-total-amount" id="cart-total">$0</span>
+      </div>
+
+      <!-- Selector Táctil de Medio de Pago -->
+      <label style="font-size: 0.88rem; font-weight: 800; color: var(--text-muted); display: block; margin-bottom: 8px; text-transform: uppercase;">
+        Seleccione Medio de Pago:
+      </label>
+      <div class="payment-method-selector">
+        <button type="button" class="payment-btn selected" data-pago="EFECTIVO" onclick="setMedioPago('EFECTIVO', this)">
+          💵 Efectivo
+        </button>
+        <button type="button" class="payment-btn" data-pago="DEBITO" onclick="setMedioPago('DEBITO', this)">
+          💳 Débito
+        </button>
+        <button type="button" class="payment-btn" data-pago="CREDITO" onclick="setMedioPago('CREDITO', this)">
+          💳 Crédito
+        </button>
+        <button type="button" class="payment-btn" data-pago="TRANSFERENCIA" onclick="setMedioPago('TRANSFERENCIA', this)">
+          📲 Transfer.
+        </button>
+        <button type="button" class="payment-btn" data-pago="CONSUMO_INTERNO" onclick="setMedioPago('CONSUMO_INTERNO', this)" style="grid-column: span 2; background: var(--badge-pendiente-bg); border-color: var(--safari-gold);">
+          👤 Consumo Interno (Fiado)
+        </button>
+      </div>
+
+      <!-- Calculadora Táctil de Vuelto en Efectivo -->
+      <div id="calculadora-vuelto-container" class="pos-vuelto-box">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+          <label class="form-label" for="input-monto-recibido" style="font-size: 0.88rem; margin-bottom: 0;">💵 Cliente paga con ($):</label>
+          <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+            <button type="button" class="filter-chip" style="padding: 4px 8px; font-size: 0.78rem;" onclick="fijarEfectivoExacto()">Exacto</button>
+            <button type="button" class="filter-chip" style="padding: 4px 8px; font-size: 0.78rem;" onclick="fijarBilleteEfectivo(5000)">$5.000</button>
+            <button type="button" class="filter-chip" style="padding: 4px 8px; font-size: 0.78rem;" onclick="fijarBilleteEfectivo(10000)">$10.000</button>
+            <button type="button" class="filter-chip" style="padding: 4px 8px; font-size: 0.78rem;" onclick="fijarBilleteEfectivo(20000)">$20.000</button>
+          </div>
+        </div>
+        <input type="number" id="input-monto-recibido" min="0" max="100000000" step="100" class="form-control touch-input" style="font-weight: 900; font-size: 1.1rem;" placeholder="Ingrese monto recibido..." oninput="calcularVueltoPOS()">
+        <div id="resultado-vuelto" style="display: none; margin-top: 8px; font-weight: 900; font-size: 1rem;"></div>
+      </div>
+
+      <!-- Selector de Trabajador para Consumo Interno -->
+      <div id="selector-trabajador-container" style="display: none; margin-bottom: 14px; background: var(--badge-pendiente-bg); padding: 12px; border-radius: var(--radius-md); border: 1.5px solid var(--safari-gold);">
+        <label class="form-label" for="select-trabajador" style="font-size: 0.94rem; color: var(--badge-pendiente-text); margin-bottom: 6px;">
+          Seleccione el Trabajador / Cliente Interno:<span class="req-mark">*</span>
+        </label>
+        <select id="select-trabajador" class="form-control touch-input" style="font-weight: 800;" onchange="validarCampoSelect(this, 'Debe seleccionar un trabajador para consumo interno.')">
+          <option value="">-- Seleccionar Trabajador --</option>
+          {% for t in trabajadores %}
+            <option value="{{ t.id_usuario }}">{{ t.nombre_completo }} ({{ t.username }})</option>
+          {% endfor %}
+        </select>
+        <div class="field-error" id="err-select-trabajador"></div>
+      </div>
+
+      <!-- Botón Confirmar y Cobrar Venta -->
+      <button type="button" id="btn-confirmar-venta" class="btn-touch btn-safari-primary btn-touch-lg" style="width: 100%;" onclick="confirmarVenta()">
+        ✔ CONFIRMAR Y GENERAR TICKETS
+      </button>
+    </div>
+  </aside>
+
+</div>
+
+<!-- Modal Táctil para Observación Culinaria de Producto -->
+<div id="modal-obs" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-obs">
+  <div class="modal-dialog">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-obs">Nota para Cocina</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="cerrarModalObs()">&times;</button>
+    </div>
+    <p id="obs-producto-nombre" style="font-weight: 900; font-size: 1.2rem; color: var(--safari-dark); margin-bottom: 14px;"></p>
+
+    <label style="font-size: 0.92rem; font-weight: 800; color: var(--text-muted); display: block; margin-bottom: 8px;">
+      Opciones rápidas de cocina:
+    </label>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
+      <button type="button" class="filter-chip" onclick="agregarTextoObs('Sin mayonesa')">Sin mayonesa</button>
+      <button type="button" class="filter-chip" onclick="agregarTextoObs('Sin cebolla')">Sin cebolla</button>
+      <button type="button" class="filter-chip" onclick="agregarTextoObs('Sin tomate')">Sin tomate</button>
+      <button type="button" class="filter-chip" onclick="agregarTextoObs('Sin hielo')">Sin hielo</button>
+      <button type="button" class="filter-chip" onclick="agregarTextoObs('Para llevar')">Para llevar</button>
+      <button type="button" class="filter-chip" onclick="agregarTextoObs('Bien cocido')">Bien cocido</button>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="obs-input-texto">Detalle específico (máx. 180 caracteres):</label>
+      <input type="text" id="obs-input-texto" class="form-control touch-input" maxlength="180" data-live="true" placeholder="Ej: Salsa aparte, sin sal...">
+      <div class="field-error" id="err-obs-texto"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn-touch btn-secondary" onclick="cerrarModalObs()">Cancelar</button>
+      <button type="button" class="btn-touch btn-primary" onclick="guardarObs()">✔ Guardar Nota</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Táctil para Modificación de Precio en Venta / Convenio -->
+<div id="modal-precio-custom" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-precio">
+  <div class="modal-dialog">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-precio">Precio Especial o Convenio</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="cerrarModalPrecio()">&times;</button>
+    </div>
+    <p id="precio-prod-nombre" style="font-weight: 900; font-size: 1.15rem; color: var(--safari-dark); margin-bottom: 8px;"></p>
+    <div style="font-size: 0.96rem; color: var(--text-muted); margin-bottom: 16px;">
+      Precio original de lista: <strong id="precio-prod-original"></strong>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="input-nuevo-precio">Nuevo Precio Unitario a Cobrar ($):<span class="req-mark">*</span></label>
+      <input
+        type="number"
+        step="100"
+        min="0"
+        max="10000000"
+        id="input-nuevo-precio"
+        class="form-control touch-input"
+        style="font-size: 1.4rem; font-weight: 900; color: var(--safari-green-deep);"
+        required
+        oninput="validarNuevoPrecio()"
+      >
+      <div class="field-error" id="err-nuevo-precio"></div>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
+      <button type="button" class="filter-chip" onclick="aplicarDescuentoRapido(10)">-10% Convenio</button>
+      <button type="button" class="filter-chip" onclick="aplicarDescuentoRapido(20)">-20% Convenio</button>
+      <button type="button" class="filter-chip" onclick="aplicarDescuentoRapido(50)">-50% Empleado</button>
+      <button type="button" class="filter-chip" onclick="restaurarPrecioOriginal()">Restaurar Original</button>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn-touch btn-secondary" onclick="cerrarModalPrecio()">Cancelar</button>
+      <button type="button" class="btn-touch btn-safari-primary" onclick="guardarPrecioCustom()">✔ Aplicar Precio</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Últimas Ventas del Turno (Reimpresión rápida de comprobantes) -->
+<div id="modal-ultimas-ventas" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-turno">
+  <div class="modal-dialog" style="max-width: 640px;">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-turno">🧾 Últimas Ventas del Turno (Caja #{{ caja.id_caja }})</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-ultimas-ventas');">&times;</button>
+    </div>
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Folio</th>
+            <th>Hora</th>
+            <th>Pago</th>
+            <th>Total</th>
+            <th style="text-align: right;">Comprobante</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in ultimas_ventas_turno %}
+          <tr>
+            <td><strong>{{ row.folio }}</strong></td>
+            <td>{{ row.venta.fecha_hora|date:"H:i:s" }}</td>
+            <td>{{ row.venta.get_medio_pago_display }}</td>
+            <td style="font-weight: 900; color: var(--safari-green-deep);">${{ row.venta.total|floatformat:0 }}</td>
+            <td style="text-align: right;">
+              {% if row.comprobante_id %}
+              <a href="{% url 'ver_comprobante' row.comprobante_id %}" class="btn-touch btn-outline btn-table-action">
+                🖨️ Ver / Imprimir
+              </a>
+              {% else %}
+                <span style="color: var(--text-muted);">-</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">Aún no registras ventas en esta caja.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-ultimas-ventas');">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+{% if tiene_mesas %}
+<!-- Modal Cuentas de Mesa Pendientes de Cobro -->
+<div id="modal-cuentas-mesa" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-cuentas">
+  <div class="modal-dialog" style="max-width: 720px;">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-cuentas">🧾 Cuentas de Mesas por Cobrar ({{ punto_venta.nombre }})</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-cuentas-mesa');">&times;</button>
+    </div>
+    <p style="font-size: 0.94rem; color: var(--text-muted); margin-bottom: 12px;">
+      Órdenes abiertas por Mesero en salón. Presione <strong>Cobrar</strong> para procesar el pago y emitir la boleta final.
+    </p>
+    <div id="lista-cuentas-mesa-modal" style="display: flex; flex-direction: column; gap: 12px; max-height: 430px; overflow-y: auto;"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-cuentas-mesa');">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Cobrar Cuenta de Mesa -->
+<div id="modal-cobrar-cuenta" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-cobrar-cuenta">
+  <div class="modal-dialog" style="max-width: 520px;">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-cobrar-cuenta">Cobrar Cuenta de Mesa</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-cobrar-cuenta');">&times;</button>
+    </div>
+    <div id="cobrar-cuenta-resumen" style="background: var(--safari-green-light); padding: 14px; border-radius: var(--radius-md); border-left: 6px solid var(--safari-green); margin-bottom: 14px;"></div>
+
+    <div class="form-group">
+      <label class="form-label">Seleccione Medio de Pago:</label>
+      <div class="payment-method-selector">
+        <button type="button" class="payment-btn cobrar-pago-btn selected" data-pago="EFECTIVO" onclick="setMedioPagoCuenta('EFECTIVO', this)">💵 Efectivo</button>
+        <button type="button" class="payment-btn cobrar-pago-btn" data-pago="DEBITO" onclick="setMedioPagoCuenta('DEBITO', this)">💳 Débito</button>
+        <button type="button" class="payment-btn cobrar-pago-btn" data-pago="CREDITO" onclick="setMedioPagoCuenta('CREDITO', this)">💳 Crédito</button>
+        <button type="button" class="payment-btn cobrar-pago-btn" data-pago="TRANSFERENCIA" onclick="setMedioPagoCuenta('TRANSFERENCIA', this)">📱 Transf.</button>
+        <button type="button" class="payment-btn cobrar-pago-btn" data-pago="CONSUMO_INTERNO" onclick="setMedioPagoCuenta('CONSUMO_INTERNO', this)" style="grid-column: span 2; background: var(--badge-pendiente-bg); border-color: var(--safari-gold);">👤 Consumo Interno</button>
+      </div>
+    </div>
+
+    <div id="cobrar-vuelto-box" style="margin-bottom: 12px; background: var(--surface-warm); padding: 10px 12px; border-radius: var(--radius-md); border: 1.5px solid var(--border-color);">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+        <span style="font-size: 0.88rem; font-weight: 800;">Calculadora de Vuelto:</span>
+        <div style="display: flex; gap: 6px;">
+          <button type="button" class="filter-chip" style="padding: 4px 10px; font-size: 0.8rem; min-height: 30px;" onclick="document.getElementById('cobrar-efectivo-recibido').value = Math.round(cuentaCobrandoTotal); calcularVueltoCuenta();">Exacto</button>
+          <button type="button" class="filter-chip" style="padding: 4px 10px; font-size: 0.8rem; min-height: 30px;" onclick="document.getElementById('cobrar-efectivo-recibido').value = 10000; calcularVueltoCuenta();">$10.000</button>
+          <button type="button" class="filter-chip" style="padding: 4px 10px; font-size: 0.8rem; min-height: 30px;" onclick="document.getElementById('cobrar-efectivo-recibido').value = 20000; calcularVueltoCuenta();">$20.000</button>
+        </div>
+      </div>
+      <input type="number" id="cobrar-efectivo-recibido" min="0" step="100" class="form-control touch-input" placeholder="Monto entregado por cliente ($)" oninput="calcularVueltoCuenta()">
+      <div id="cobrar-vuelto-resultado" style="margin-top: 6px; font-size: 0.96rem; font-weight: 900; display: none;"></div>
+    </div>
+
+    <div id="cobrar-trabajador-box" class="form-group" style="display: none;">
+      <label class="form-label" for="cobrar-select-trabajador">Trabajador Consumo Interno:<span class="req-mark">*</span></label>
+      <select id="cobrar-select-trabajador" class="form-control touch-input">
+        <option value="">-- Seleccionar Trabajador --</option>
+        {% for t in trabajadores %}
+        <option value="{{ t.id_usuario }}">{{ t.nombre_completo }} (@{{ t.username }})</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-cobrar-cuenta');">Cancelar</button>
+      <button type="button" id="btn-confirmar-cobro-cuenta" class="btn-touch btn-safari-primary" onclick="confirmarCobroCuentaMesa()">✔ Confirmar Cobro y Boleta</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const CAJA_ID = {{ caja.id_caja }};
+  const CSRF_TOKEN = '{{ csrf_token }}';
+  let carrito = [];
+  let modalidadActual = 'VENTA_RAPIDA';
+  let medioPagoActual = 'EFECTIVO';
+  let categoriaActual = 'TODOS';
+  let itemObservandoIdx = null;
+  let itemPrecioIdx = null;
+
+  function mostrarErrorPOS(msg) {
+    const banner = document.getElementById('pos-error-banner');
+    if (!msg) {
+      banner.textContent = '';
+      banner.classList.remove('visible');
+      return;
+    }
+    banner.textContent = '⚠️ ' + msg;
+    banner.classList.add('visible');
+    banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function validarCampoSelect(selectEl, mensaje) {
+    const errEl = document.getElementById('err-' + selectEl.id);
+    if (!selectEl.value) {
+      selectEl.classList.add('is-invalid');
+      selectEl.classList.remove('is-valid');
+      if (errEl) {
+        errEl.textContent = '⚠️ ' + mensaje;
+        errEl.classList.add('visible');
+      }
+      return false;
+    }
+    selectEl.classList.remove('is-invalid');
+    selectEl.classList.add('is-valid');
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList.remove('visible');
+    }
+    mostrarErrorPOS('');
+    return true;
+  }
+
+  function aplicarFiltros() {
+    const q = (document.getElementById('buscador-producto').value || '').toLowerCase().trim();
+    document.querySelectorAll('.product-touch-card').forEach(card => {
+      const okCat = (categoriaActual === 'TODOS' || card.dataset.tipo === categoriaActual);
+      const okTxt = (!q || card.dataset.nombre.toLowerCase().includes(q));
+      card.style.display = (okCat && okTxt) ? 'flex' : 'none';
+    });
+  }
+
+  function filtrarCategoria(tipo, btn) {
+    categoriaActual = tipo;
+    document.querySelectorAll('.catalog-filters .filter-chip').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    aplicarFiltros();
+  }
+
+  function filtrarTexto() {
+    aplicarFiltros();
+  }
+
+  function setModalidad(mod) {
+    const btnRapida = document.getElementById('btn-modalidad-rapida');
+    const btnMesa = document.getElementById('btn-modalidad-mesa');
+    const containerMesa = document.getElementById('selector-mesa-container');
+    if (!btnRapida || !btnMesa || !containerMesa) {
+      modalidadActual = 'VENTA_RAPIDA';
+      return;
+    }
+    modalidadActual = mod;
+    mostrarErrorPOS('');
+
+    if (mod === 'VENTA_RAPIDA') {
+      btnRapida.className = 'btn-touch btn-safari-primary';
+      btnMesa.className = 'btn-touch btn-outline';
+      containerMesa.style.display = 'none';
+    } else {
+      btnRapida.className = 'btn-touch btn-outline';
+      btnMesa.className = 'btn-touch btn-safari-primary';
+      containerMesa.style.display = 'block';
+      refrescarMesasPOS(false);
+    }
+    actualizarAvisoCocinaPOS();
+  }
+
+  function setMedioPago(pago, btn) {
+    medioPagoActual = pago;
+    document.querySelectorAll('.payment-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    mostrarErrorPOS('');
+
+    const containerTrabajador = document.getElementById('selector-trabajador-container');
+    containerTrabajador.style.display = (pago === 'CONSUMO_INTERNO') ? 'block' : 'none';
+
+    const calcBox = document.getElementById('calculadora-vuelto-container');
+    if (calcBox) calcBox.style.display = (pago === 'EFECTIVO') ? 'block' : 'none';
+  }
+
+  function agregarAlCarrito(card) {
+    const id = parseInt(card.dataset.id, 10);
+    const nombre = card.dataset.nombre;
+    const precio = parseFloat(card.dataset.precio);
+    const tipo = card.dataset.tipo;
+
+    const existente = carrito.find(item => item.id === id);
+    if (existente) {
+      existente.cantidad += 1;
+    } else {
+      carrito.push({
+        id: id,
+        nombre: nombre,
+        precioOriginal: precio,
+        precioCobrado: precio,
+        tipo: tipo,
+        cantidad: 1,
+        observacion: ''
+      });
+    }
+    mostrarErrorPOS('');
+    renderizarCarrito();
+  }
+
+  function modificarCantidad(idx, delta) {
+    carrito[idx].cantidad += delta;
+    if (carrito[idx].cantidad <= 0) {
+      carrito.splice(idx, 1);
+    }
+    renderizarCarrito();
+  }
+
+  function eliminarItem(idx) {
+    carrito.splice(idx, 1);
+    renderizarCarrito();
+  }
+
+  function vaciarCarrito() {
+    carrito = [];
+    mostrarErrorPOS('');
+    renderizarCarrito();
+  }
+
+  function confirmarVaciarCarrito() {
+    if (carrito.length === 0) {
+      SafariUI.alert({
+        title: 'Carrito vacío',
+        text: 'No hay productos en la orden actual para quitar.',
+        icon: 'info'
+      });
+      return;
+    }
+    SafariUI.confirm({
+      title: '¿Vaciar carrito?',
+      text: 'Se quitarán todos los productos agregados a la orden actual.',
+      icon: 'question',
+      confirmButtonText: 'Sí, vaciar',
+      confirmButtonColor: '#C62828'
+    }).then(function (ok) {
+      if (ok) {
+        vaciarCarrito();
+      }
+    });
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  let totalCarritoActual = 0;
+
+  function actualizarAvisoCocinaPOS() {
+    const aviso = document.getElementById('aviso-cocina-barra');
+    if (!aviso) return;
+    const tieneCocina = carrito.some(i => i.tipo === 'ELABORACION_PROPIA');
+    aviso.style.display = (tieneCocina && modalidadActual === 'VENTA_RAPIDA') ? 'block' : 'none';
+  }
+
+  function fijarEfectivoExacto() {
+    const inp = document.getElementById('input-monto-recibido');
+    if (!inp) return;
+    inp.value = Math.round(totalCarritoActual);
+    calcularVueltoPOS();
+  }
+
+  function fijarBilleteEfectivo(monto) {
+    const inp = document.getElementById('input-monto-recibido');
+    if (!inp) return;
+    inp.value = monto;
+    calcularVueltoPOS();
+  }
+
+  function calcularVueltoPOS() {
+    const inp = document.getElementById('input-monto-recibido');
+    const out = document.getElementById('resultado-vuelto');
+    if (!inp || !out) return;
+    const raw = inp.value.trim();
+    if (raw === '') {
+      out.style.display = 'none';
+      return;
+    }
+    const recibido = Number(raw);
+    if (Number.isNaN(recibido) || recibido < 0) {
+      out.style.display = 'none';
+      return;
+    }
+    out.style.display = 'block';
+    const diff = recibido - totalCarritoActual;
+    if (diff >= 0) {
+      out.style.color = 'var(--safari-green-deep)';
+      out.textContent = '✔ Vuelto a entregar: $' + Math.round(diff).toLocaleString('es-CL');
+    } else {
+      out.style.color = 'var(--safari-red)';
+      out.textContent = '⚠️ Faltan $' + Math.round(Math.abs(diff)).toLocaleString('es-CL') + ' para cubrir el total.';
+    }
+  }
+
+  function renderizarCarrito() {
+    const list = document.getElementById('cart-items-list');
+    const totalEl = document.getElementById('cart-total');
+    const countBadge = document.getElementById('cart-count-badge');
+    const descRow = document.getElementById('cart-descuento-row');
+    const descAmount = document.getElementById('cart-descuento-amount');
+
+    const totalUnidades = carrito.reduce((acc, it) => acc + it.cantidad, 0);
+    if (countBadge) {
+      countBadge.innerText = '(' + totalUnidades + (totalUnidades === 1 ? ' ítem)' : ' ítems)');
+    }
+
+    if (carrito.length === 0) {
+      list.innerHTML = `
+        <div id="cart-empty-message" style="text-align: center; color: var(--text-muted); padding: 44px 20px;">
+          <div style="font-size: 3rem; margin-bottom: 10px;">🛒</div>
+          <p style="font-weight: 800; font-size: 1.18rem; color: var(--safari-dark);">El carrito está vacío</p>
+          <p style="font-size: 0.95rem; margin-top: 6px;">Toque cualquier producto del catálogo para agregarlo a la orden.</p>
+        </div>
+      `;
+      totalCarritoActual = 0;
+      totalEl.innerText = '$0';
+      if (descRow) descRow.style.display = 'none';
+      actualizarAvisoCocinaPOS();
+      calcularVueltoPOS();
+      return;
+    }
+
+    let html = '';
+    let total = 0;
+    let descuentoTotal = 0;
+
+    carrito.forEach((item, idx) => {
+      const subtotal = item.precioCobrado * item.cantidad;
+      total += subtotal;
+      if (item.precioCobrado < item.precioOriginal) {
+        descuentoTotal += (item.precioOriginal - item.precioCobrado) * item.cantidad;
+      }
+      const precioModificado = item.precioCobrado !== item.precioOriginal;
+
+      html += `
+        <div class="cart-item-row">
+          <div class="cart-item-info">
+            <div class="cart-item-name">${escapeHtml(item.nombre)}</div>
+            <div style="font-size: 0.88rem; color: var(--text-muted);">
+              <span style="${precioModificado ? 'text-decoration: line-through; color: #999;' : ''}">
+                $${item.precioOriginal.toLocaleString('es-CL')}
+              </span>
+              ${precioModificado ? `<strong style="color: var(--safari-green-deep); margin-left: 6px;">$${item.precioCobrado.toLocaleString('es-CL')} (Convenio)</strong>` : ''}
+              c/u
+            </div>
+            ${item.observacion ? `<div class="cart-item-note">📝 "${escapeHtml(item.observacion)}"</div>` : ''}
+          </div>
+          <div class="cart-qty-controls">
+            <button type="button" class="qty-btn" aria-label="Disminuir cantidad" onclick="modificarCantidad(${idx}, -1)">−</button>
+            <span class="cart-qty-value">${item.cantidad}</span>
+            <button type="button" class="qty-btn" aria-label="Aumentar cantidad" onclick="modificarCantidad(${idx}, 1)">+</button>
+          </div>
+          <div style="min-width: 82px; text-align: right; font-weight: 900; font-size: 1.12rem; color: var(--safari-green-deep);">
+            $${subtotal.toLocaleString('es-CL')}
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button type="button" class="cart-icon-btn price" title="Precio especial / Convenio" aria-label="Modificar precio" onclick="abrirModalPrecio(${idx})">💲</button>
+            ${item.tipo === 'ELABORACION_PROPIA' ? `<button type="button" class="cart-icon-btn note" title="Nota de cocina" aria-label="Agregar nota culinaria" onclick="abrirModalObs(${idx})">📝</button>` : ''}
+            <button type="button" class="cart-icon-btn remove" title="Eliminar producto" aria-label="Eliminar producto" onclick="eliminarItem(${idx})">✕</button>
+          </div>
+        </div>
+      `;
+    });
+
+    list.innerHTML = html;
+    totalCarritoActual = total;
+    totalEl.innerText = '$' + total.toLocaleString('es-CL');
+    if (descRow && descAmount) {
+      if (descuentoTotal > 0) {
+        descAmount.innerText = '-$' + descuentoTotal.toLocaleString('es-CL');
+        descRow.style.display = 'flex';
+      } else {
+        descRow.style.display = 'none';
+      }
+    }
+    actualizarAvisoCocinaPOS();
+    calcularVueltoPOS();
+  }
+
+  function validarNuevoPrecio() {
+    const inp = document.getElementById('input-nuevo-precio');
+    const err = document.getElementById('err-nuevo-precio');
+    const val = parseFloat(inp.value);
+    if (inp.value.trim() === '' || Number.isNaN(val) || val < 0 || val > 10000000) {
+      inp.classList.add('is-invalid');
+      inp.classList.remove('is-valid');
+      err.textContent = '⚠️ Ingrese un precio válido entre $0 y $10.000.000.';
+      err.classList.add('visible');
+      return false;
+    }
+    inp.classList.remove('is-invalid');
+    inp.classList.add('is-valid');
+    err.textContent = '';
+    err.classList.remove('visible');
+    return true;
+  }
+
+  function abrirModalPrecio(idx) {
+    itemPrecioIdx = idx;
+    const item = carrito[idx];
+    document.getElementById('precio-prod-nombre').innerText = item.nombre;
+    document.getElementById('precio-prod-original').innerText = '$' + item.precioOriginal.toLocaleString('es-CL');
+    document.getElementById('input-nuevo-precio').value = item.precioCobrado;
+    validarNuevoPrecio();
+    SafariUI.openModal('modal-precio-custom');
+  }
+
+  function cerrarModalPrecio() {
+    SafariUI.closeModal('modal-precio-custom');
+    itemPrecioIdx = null;
+  }
+
+  function aplicarDescuentoRapido(porcentaje) {
+    if (itemPrecioIdx !== null) {
+      const orig = carrito[itemPrecioIdx].precioOriginal;
+      document.getElementById('input-nuevo-precio').value = Math.round(orig * (1 - porcentaje / 100));
+      validarNuevoPrecio();
+    }
+  }
+
+  function restaurarPrecioOriginal() {
+    if (itemPrecioIdx !== null) {
+      document.getElementById('input-nuevo-precio').value = carrito[itemPrecioIdx].precioOriginal;
+      validarNuevoPrecio();
+    }
+  }
+
+  function guardarPrecioCustom() {
+    if (!validarNuevoPrecio()) return;
+    if (itemPrecioIdx !== null) {
+      carrito[itemPrecioIdx].precioCobrado = parseFloat(document.getElementById('input-nuevo-precio').value);
+      renderizarCarrito();
+    }
+    cerrarModalPrecio();
+  }
+
+  function abrirModalObs(idx) {
+    if (!carrito[idx] || carrito[idx].tipo !== 'ELABORACION_PROPIA') return;
+    itemObservandoIdx = idx;
+    document.getElementById('obs-producto-nombre').innerText = carrito[idx].nombre;
+    document.getElementById('obs-input-texto').value = carrito[idx].observacion || '';
+    document.getElementById('err-obs-texto').classList.remove('visible');
+    SafariUI.openModal('modal-obs');
+  }
+
+  function cerrarModalObs() {
+    SafariUI.closeModal('modal-obs');
+    itemObservandoIdx = null;
+  }
+
+  function agregarTextoObs(texto) {
+    const input = document.getElementById('obs-input-texto');
+    const nuevo = input.value ? input.value + ', ' + texto : texto;
+    if (nuevo.length <= 180) {
+      input.value = nuevo;
+      input.dispatchEvent(new Event('input'));
+    }
+  }
+
+  function guardarObs() {
+    const inp = document.getElementById('obs-input-texto');
+    const val = inp.value.trim();
+    if (val.length > 180) {
+      const err = document.getElementById('err-obs-texto');
+      err.textContent = '⚠️ La observación no puede superar 180 caracteres.';
+      err.classList.add('visible');
+      return;
+    }
+    if (itemObservandoIdx !== null) {
+      carrito[itemObservandoIdx].observacion = val;
+      renderizarCarrito();
+    }
+    cerrarModalObs();
+  }
+
+  async function confirmarVenta() {
+    mostrarErrorPOS('');
+    if (carrito.length === 0) {
+      mostrarErrorPOS('Debe agregar al menos un producto al carrito antes de confirmar.');
+      SafariUI.alert({
+        title: 'Carrito vacío',
+        text: 'Debe agregar al menos un producto al carrito antes de confirmar la venta.',
+        icon: 'warning'
+      });
+      return;
+    }
+
+    let mesaId = null;
+    if (modalidadActual === 'CON_MESA') {
+      const selectMesa = document.getElementById('select-mesa');
+      if (!validarCampoSelect(selectMesa, 'Por favor seleccione una mesa disponible para atención en mesa.')) {
+        mostrarErrorPOS('Seleccione una mesa disponible para continuar.');
+        SafariUI.alert({
+          title: 'Falta seleccionar mesa',
+          text: 'Seleccione una mesa disponible en salón para completar la venta.',
+          icon: 'warning'
+        });
+        selectMesa.focus();
+        return;
+      }
+      mesaId = selectMesa.value;
+    }
+
+    let trabajadorId = null;
+    if (medioPagoActual === 'CONSUMO_INTERNO') {
+      const selectTrab = document.getElementById('select-trabajador');
+      if (!validarCampoSelect(selectTrab, 'Debe seleccionar el trabajador que realiza el consumo interno.')) {
+        mostrarErrorPOS('Seleccione el trabajador para registrar consumo interno.');
+        SafariUI.alert({
+          title: 'Falta seleccionar trabajador',
+          text: 'Seleccione el funcionario autorizado para registrar el consumo interno.',
+          icon: 'warning'
+        });
+        selectTrab.focus();
+        return;
+      }
+      trabajadorId = selectTrab.value;
+    }
+
+    const payload = {
+      caja_id: CAJA_ID,
+      medio_pago: medioPagoActual,
+      modalidad_atencion: modalidadActual,
+      mesa_id: mesaId,
+      mesas_extra_ids: modalidadActual === 'CON_MESA'
+        ? Array.from(document.querySelectorAll('.chk-mesa-extra-pos:checked')).map(cb => cb.value)
+        : [],
+      trabajador_id: trabajadorId,
+      items: carrito.map(i => ({
+        producto_id: i.id,
+        cantidad: i.cantidad,
+        precio_custom: i.precioCobrado,
+        observacion: i.observacion,
+      }))
+    };
+
+    const btn = document.getElementById('btn-confirmar-venta');
+    btn.disabled = true;
+    btn.innerText = '⏳ PROCESANDO VENTA...';
+
+    try {
+      const response = await fetch("{% url 'confirmar_venta' %}", {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': CSRF_TOKEN,
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const res = await response.json();
+
+      if (res.status === 'success') {
+        vaciarCarrito();
+        window.location.href = `/comprobante/${res.comprobante_id}/`;
+      } else {
+        if (res.code === 'PRODUCTO_INACTIVO' && res.producto_id) {
+          carrito = carrito.filter(i => Number(i.id) !== Number(res.producto_id));
+          renderizarCarrito();
+          const card = document.querySelector(`.product-touch-card[data-id="${res.producto_id}"]`);
+          if (card) card.remove();
+        }
+        mostrarErrorPOS('Error al confirmar venta: ' + res.message);
+        SafariUI.alert({
+          title: res.code === 'PRODUCTO_INACTIVO' ? 'Producto desactivado por Administración' : 'No se pudo completar la venta',
+          text: res.message || 'Revise los datos ingresados e intente nuevamente.',
+          icon: res.code === 'PRODUCTO_INACTIVO' ? 'warning' : 'error'
+        });
+        btn.disabled = false;
+        btn.innerText = '✔ CONFIRMAR Y GENERAR TICKETS';
+      }
+    } catch (err) {
+      mostrarErrorPOS('Error de comunicación con el servidor. Intente nuevamente.');
+      SafariUI.alert({
+        title: 'Error de conexión',
+        text: 'No fue posible comunicarse con el servidor. Intente nuevamente.',
+        icon: 'error'
+      });
+      btn.disabled = false;
+      btn.innerText = '✔ CONFIRMAR Y GENERAR TICKETS';
+    }
+  }
+
+  function toggleMesasExtraPOS() {
+    const panel = document.getElementById('panel-mesas-extra-pos');
+    if (!panel) return;
+    panel.style.display = (panel.style.display === 'none' || panel.style.display === '') ? 'block' : 'none';
+    sincronizarMesasExtraPOS();
+  }
+
+  function sincronizarMesasExtraPOS() {
+    const sel = document.getElementById('select-mesa');
+    const principalId = sel ? sel.value : '';
+    document.querySelectorAll('#lista-mesas-extra-pos .pos-mesa-extra-chip').forEach(chip => {
+      const cb = chip.querySelector('input[type="checkbox"]');
+      if (chip.dataset.mesaId === principalId && principalId !== '') {
+        cb.checked = false;
+        chip.style.display = 'none';
+      } else {
+        chip.style.display = 'inline-flex';
+      }
+    });
+  }
+
+  async function refrescarMesasPOS(mostrarAviso) {
+    try {
+      const url = "{% url 'api_pos_mesas' %}?pv={{ punto_venta.id_punto_venta }}";
+      const resp = await fetch(url, { headers: { 'Cache-Control': 'no-cache' } });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const sel = document.getElementById('select-mesa');
+      const extraWrap = document.getElementById('lista-mesas-extra-pos');
+      if (!sel || !extraWrap || !Array.isArray(data.mesas)) return;
+
+      const prevSel = sel.value;
+      const prevExtras = new Set(Array.from(document.querySelectorAll('.chk-mesa-extra-pos:checked')).map(c => c.value));
+
+      sel.innerHTML = '<option value="">-- Seleccionar Mesa Disponible --</option>';
+      extraWrap.innerHTML = '';
+
+      data.mesas.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = String(m.id_mesa);
+        if (m.es_secundaria) {
+          opt.disabled = true;
+          opt.style.color = '#CF0202';
+          opt.textContent = 'Mesa ' + m.numero_mesa + ' (Unida a ' + m.mesa_principal_codigo + ')';
+        } else if (m.ocupada) {
+          opt.disabled = true;
+          opt.style.color = '#CF0202';
+          opt.textContent = 'Mesa ' + m.codigo_grupo + ' (OCUPADA)';
+        } else {
+          opt.textContent = 'Mesa ' + m.codigo_grupo + ' (Libre · ' + m.capacidad_total + ' pers.)';
+          if (String(m.id_mesa) === prevSel) opt.selected = true;
+        }
+        sel.appendChild(opt);
+
+        if (!m.ocupada && !m.es_secundaria && !m.tiene_unidas) {
+          const lbl = document.createElement('label');
+          lbl.className = 'filter-chip pos-mesa-extra-chip';
+          lbl.dataset.mesaId = String(m.id_mesa);
+          lbl.style.cssText = 'padding: 6px 10px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;';
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.className = 'chk-mesa-extra-pos';
+          cb.value = String(m.id_mesa);
+          if (prevExtras.has(String(m.id_mesa)) && String(m.id_mesa) !== sel.value) cb.checked = true;
+          const sp = document.createElement('span');
+          sp.textContent = m.numero_mesa + ' (' + m.capacidad + 'p)';
+          lbl.appendChild(cb);
+          lbl.appendChild(sp);
+          extraWrap.appendChild(lbl);
+        }
+      });
+
+      sincronizarMesasExtraPOS();
+      if (mostrarAviso && window.SafariUI) {
+        SafariUI.showToast('✔ Disponibilidad de mesas actualizada.', 'info');
+      }
+    } catch (e) {
+      if (mostrarAviso && window.SafariUI) {
+        SafariUI.showToast('⚠️ No se pudo actualizar la lista de mesas.', 'warning');
+      }
+    }
+  }
+
+  // ==================== SONDEO AJAX DE CATÁLOGO Y PRODUCTOS DESACTIVADOS ====================
+  const API_CATALOGO_POS_URL = "{% url 'api_pos_catalogo' %}?pv={{ punto_venta.id_punto_venta }}";
+  let catalogoActivoMapPOS = {};
+  document.querySelectorAll('.product-touch-card').forEach(card => {
+    catalogoActivoMapPOS[String(card.dataset.id)] = {
+      id: parseInt(card.dataset.id, 10),
+      nombre: card.dataset.nombre,
+      precio: parseFloat(card.dataset.precio),
+      tipo: card.dataset.tipo
+    };
+  });
+
+  async function sincronizarCatalogoPOS() {
+    try {
+      const resp = await fetch(API_CATALOGO_POS_URL, { headers: { 'Cache-Control': 'no-cache' } });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (!Array.isArray(data.productos)) return;
+
+      const nuevoMap = {};
+      data.productos.forEach(p => { nuevoMap[String(p.id)] = p; });
+
+      const eliminadosDeCarrito = [];
+      let preciosCambiados = false;
+
+      // Retirar del DOM y del carrito los productos desactivados
+      Object.keys(catalogoActivoMapPOS).forEach(pid => {
+        if (!nuevoMap[pid]) {
+          const card = document.querySelector(`.product-touch-card[data-id="${pid}"]`);
+          if (card) card.remove();
+          const enCarrito = carrito.find(item => String(item.id) === pid);
+          if (enCarrito) {
+            eliminadosDeCarrito.push(enCarrito.nombre);
+          }
+        }
+      });
+
+      if (eliminadosDeCarrito.length > 0) {
+        carrito = carrito.filter(item => Boolean(nuevoMap[String(item.id)]));
+        renderizarCarrito();
+        if (window.SafariUI) {
+          SafariUI.playChime('new');
+          SafariUI.alert({
+            title: 'Producto retirado del carrito',
+            text: 'Administración desactivó: ' + eliminadosDeCarrito.join(', ') + '. Se quitó automáticamente de la orden actual.',
+            icon: 'warning'
+          });
+        }
+      }
+
+      // Actualizar precios en tiempo real
+      data.productos.forEach(p => {
+        const pid = String(p.id);
+        const card = document.querySelector(`.product-touch-card[data-id="${pid}"]`);
+        if (card) {
+          const oldPrice = parseFloat(card.dataset.precio);
+          if (oldPrice !== p.precio) {
+            card.dataset.precio = String(p.precio);
+            const priceEl = card.querySelector('.product-card-price');
+            if (priceEl) priceEl.textContent = '$' + Number(p.precio).toLocaleString('es-CL');
+            carrito.forEach(item => {
+              if (String(item.id) === pid && item.precioCobrado === item.precioOriginal) {
+                item.precioOriginal = p.precio;
+                item.precioCobrado = p.precio;
+                preciosCambiados = true;
+              } else if (String(item.id) === pid) {
+                item.precioOriginal = p.precio;
+              }
+            });
+          }
+        }
+      });
+
+      if (preciosCambiados) {
+        renderizarCarrito();
+        if (window.SafariUI) SafariUI.showToast('💲 Se actualizó un precio desde Administración.', 'info');
+      }
+      catalogoActivoMapPOS = nuevoMap;
+    } catch (e) {}
+  }
+  setInterval(sincronizarCatalogoPOS, 5000);
+
+  {% if tiene_mesas %}
+  // ==================== CUENTAS DE MESA POR COBRAR EN CAJA ====================
+  const API_CUENTAS_POS_URL = "{% url 'api_pos_cuentas' %}?pv={{ punto_venta.id_punto_venta }}";
+  let cuentasMesaCache = [
+    {% for c in cuentas_mesa_pendientes %}
+    {
+      id_venta: {{ c.id_venta }},
+      estado: "{{ c.estado|escapejs }}",
+      estado_label: "{{ c.estado_label|escapejs }}",
+      mesa: "{{ c.mesa|escapejs }}",
+      mesero: "{{ c.mesero|escapejs }}",
+      total: {{ c.total }},
+      hora: "{{ c.hora|escapejs }}",
+      items: [{% for it in c.items %}{ nombre: "{{ it.nombre|escapejs }}", cantidad: {{ it.cantidad }}, subtotal: {{ it.subtotal }} }{% if not forloop.last %},{% endif %}{% endfor %}]
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  ];
+  let cuentasSolicitadasConocidas = new Set(
+    cuentasMesaCache.filter(c => c.estado === 'CUENTA_SOLICITADA').map(c => c.id_venta)
+  );
+  let cuentaCobrandoId = null;
+  let cuentaCobrandoTotal = 0;
+  let medioPagoCuentaActual = 'EFECTIVO';
+
+  function renderizarListaCuentasMesaModal() {
+    const wrap = document.getElementById('lista-cuentas-mesa-modal');
+    const badge = document.getElementById('cuentas-mesa-count');
+    if (badge) badge.textContent = String(cuentasMesaCache.length);
+    if (!wrap) return;
+    wrap.innerHTML = '';
+
+    if (cuentasMesaCache.length === 0) {
+      const p = document.createElement('p');
+      p.style.cssText = 'text-align: center; color: var(--text-muted); padding: 24px; font-style: italic;';
+      p.textContent = 'No hay cuentas de mesas abiertas o pendientes de cobro en este momento.';
+      wrap.appendChild(p);
+      return;
+    }
+
+    cuentasMesaCache.forEach(c => {
+      const box = document.createElement('div');
+      const esSolicitada = c.estado === 'CUENTA_SOLICITADA';
+      box.style.cssText = 'border: 2px solid ' + (esSolicitada ? '#ECA835' : '#D5DBE0') + '; background: ' + (esSolicitada ? '#FFF9E6' : '#FFFFFF') + '; border-radius: 12px; padding: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;';
+
+      const info = document.createElement('div');
+      info.style.flex = '1';
+      const title = document.createElement('div');
+      title.style.cssText = 'font-weight: 900; font-size: 1.1rem; color: var(--safari-dark);';
+      title.textContent = c.mesa + ' · Venta #' + c.id_venta + (esSolicitada ? ' (CUENTA SOLICITADA)' : ' (En consumo)');
+      const sub = document.createElement('div');
+      sub.style.cssText = 'font-size: 0.88rem; color: var(--text-muted); font-weight: 700; margin-top: 2px;';
+      sub.textContent = 'Atiende: ' + c.mesero + ' · ' + c.hora + ' · ' + c.items.map(i => i.cantidad + 'x ' + i.nombre).join(', ');
+      info.appendChild(title);
+      info.appendChild(sub);
+
+      const right = document.createElement('div');
+      right.style.cssText = 'display: flex; align-items: center; gap: 10px;';
+      const totalSpan = document.createElement('strong');
+      totalSpan.style.cssText = 'font-size: 1.25rem; color: var(--safari-green-deep);';
+      totalSpan.textContent = '$' + Number(c.total).toLocaleString('es-CL');
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-touch btn-safari-primary btn-table-action';
+      btn.textContent = '💳 Cobrar';
+      btn.onclick = function () { abrirModalCobrarCuenta(c); };
+
+      right.appendChild(totalSpan);
+      right.appendChild(btn);
+      box.appendChild(info);
+      box.appendChild(right);
+      wrap.appendChild(box);
+    });
+  }
+
+  function abrirModalCuentasMesa() {
+    sincronizarCuentasMesaPOS(false).then(() => {
+      renderizarListaCuentasMesaModal();
+      SafariUI.openModal('modal-cuentas-mesa');
+    });
+  }
+
+  function abrirModalCobrarCuenta(c) {
+    cuentaCobrandoId = c.id_venta;
+    cuentaCobrandoTotal = Number(c.total || 0);
+    const resBox = document.getElementById('cobrar-cuenta-resumen');
+    if (resBox) {
+      resBox.innerHTML = '';
+      const line1 = document.createElement('div');
+      line1.style.cssText = 'font-weight: 900; font-size: 1.15rem; color: var(--safari-dark);';
+      line1.textContent = c.mesa + ' — Venta #' + c.id_venta;
+      const line2 = document.createElement('div');
+      line2.style.cssText = 'font-size: 1.4rem; font-weight: 900; color: var(--safari-green-deep); margin-top: 4px;';
+      line2.textContent = 'Total a Cobrar: $' + cuentaCobrandoTotal.toLocaleString('es-CL');
+      resBox.appendChild(line1);
+      resBox.appendChild(line2);
+    }
+    const inpEf = document.getElementById('cobrar-efectivo-recibido');
+    if (inpEf) inpEf.value = '';
+    const outVuelto = document.getElementById('cobrar-vuelto-resultado');
+    if (outVuelto) outVuelto.style.display = 'none';
+    const firstBtn = document.querySelector('.cobrar-pago-btn[data-pago="EFECTIVO"]');
+    setMedioPagoCuenta('EFECTIVO', firstBtn);
+    SafariUI.closeModal('modal-cuentas-mesa');
+    SafariUI.openModal('modal-cobrar-cuenta');
+  }
+
+  function setMedioPagoCuenta(pago, btn) {
+    medioPagoCuentaActual = pago;
+    document.querySelectorAll('.cobrar-pago-btn').forEach(b => b.classList.remove('selected'));
+    if (btn) btn.classList.add('selected');
+    const vueltoBox = document.getElementById('cobrar-vuelto-box');
+    const trabBox = document.getElementById('cobrar-trabajador-box');
+    if (vueltoBox) vueltoBox.style.display = (pago === 'EFECTIVO') ? 'block' : 'none';
+    if (trabBox) trabBox.style.display = (pago === 'CONSUMO_INTERNO') ? 'block' : 'none';
+  }
+
+  function calcularVueltoCuenta() {
+    const inp = document.getElementById('cobrar-efectivo-recibido');
+    const out = document.getElementById('cobrar-vuelto-resultado');
+    if (!inp || !out) return;
+    const raw = inp.value.trim();
+    if (raw === '' || Number.isNaN(Number(raw)) || Number(raw) < 0) {
+      out.style.display = 'none';
+      return;
+    }
+    const diff = Number(raw) - cuentaCobrandoTotal;
+    out.style.display = 'block';
+    if (diff >= 0) {
+      out.style.color = 'var(--safari-green-deep)';
+      out.textContent = '✔ Vuelto a entregar: $' + Math.round(diff).toLocaleString('es-CL');
+    } else {
+      out.style.color = 'var(--safari-red)';
+      out.textContent = '⚠️ Faltan $' + Math.round(Math.abs(diff)).toLocaleString('es-CL');
+    }
+  }
+
+  async function confirmarCobroCuentaMesa() {
+    if (!cuentaCobrandoId) return;
+    let trabId = null;
+    if (medioPagoCuentaActual === 'CONSUMO_INTERNO') {
+      trabId = (document.getElementById('cobrar-select-trabajador') || {}).value;
+      if (!trabId) {
+        SafariUI.alert({ title: 'Seleccione trabajador', text: 'Debe elegir al funcionario autorizado para consumo interno.', icon: 'warning' });
+        return;
+      }
+    }
+    const btn = document.getElementById('btn-confirmar-cobro-cuenta');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Procesando...'; }
+    try {
+      const resp = await fetch('/pos/cobrar-cuenta/' + cuentaCobrandoId + '/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+        body: JSON.stringify({ caja_id: CAJA_ID, medio_pago: medioPagoCuentaActual, trabajador_id: trabId })
+      });
+      const res = await resp.json();
+      if (res.status === 'success') {
+        window.location.href = '/comprobante/' + res.comprobante_id + '/';
+      } else {
+        SafariUI.alert({ title: 'No se pudo cobrar', text: res.message || 'Intente nuevamente.', icon: 'error' });
+        if (btn) { btn.disabled = false; btn.textContent = '✔ Confirmar Cobro y Boleta'; }
+      }
+    } catch (e) {
+      SafariUI.alert({ title: 'Error de conexión', text: 'No fue posible comunicarse con el servidor.', icon: 'error' });
+      if (btn) { btn.disabled = false; btn.textContent = '✔ Confirmar Cobro y Boleta'; }
+    }
+  }
+
+  async function sincronizarCuentasMesaPOS(notificar) {
+    try {
+      const resp = await fetch(API_CUENTAS_POS_URL, { headers: { 'Cache-Control': 'no-cache' } });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (!Array.isArray(data.cuentas)) return;
+      cuentasMesaCache = data.cuentas;
+      const badge = document.getElementById('cuentas-mesa-count');
+      if (badge) badge.textContent = String(cuentasMesaCache.length);
+
+      if (notificar) {
+        const nuevasSolicitadas = cuentasMesaCache.filter(
+          c => c.estado === 'CUENTA_SOLICITADA' && !cuentasSolicitadasConocidas.has(c.id_venta)
+        );
+        if (nuevasSolicitadas.length > 0 && window.SafariUI) {
+          const c = nuevasSolicitadas[0];
+          SafariUI.playChime('ready');
+          SafariUI.showToast('🧾 ' + c.mesa + ' solicitó la cuenta ($' + Number(c.total).toLocaleString('es-CL') + ').', 'warning');
+        }
+      }
+      cuentasSolicitadasConocidas = new Set(
+        cuentasMesaCache.filter(c => c.estado === 'CUENTA_SOLICITADA').map(c => c.id_venta)
+      );
+      const modalCuentas = document.getElementById('modal-cuentas-mesa');
+      if (modalCuentas && modalCuentas.classList.contains('open')) {
+        renderizarListaCuentasMesaModal();
+      }
+    } catch (e) {}
+  }
+  setInterval(() => sincronizarCuentasMesaPOS(true), 5000);
+  {% endif %}
+</script>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+
+{% block title %}Puntos de Venta y Locales{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+  <div>
+    <h1 class="page-heading">Locales y Puntos de Venta</h1>
+    <p class="page-subtitle">Administración de establecimientos comerciales y locales operativos del parque.</p>
+  </div>
+  <button type="button" class="btn-touch btn-safari-primary" onclick="SafariUI.openModal('modal-crear-pv');">
+    ➕ Nuevo Punto de Venta
+  </button>
+</div>
+
+<!-- Modal Crear Punto de Venta -->
+<div id="modal-crear-pv" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-pv">
+  <div class="modal-dialog" style="max-width: 480px;">
+    <div class="card-box-header">
+      <h3 class="card-title" id="titulo-modal-pv">Crear Punto de Venta</h3>
+      <button type="button" class="modal-close-btn" aria-label="Cerrar" onclick="SafariUI.closeModal('modal-crear-pv');">&times;</button>
+    </div>
+    <form method="post" data-validate="true" id="form-crear-pv">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="crear">
+      <div class="form-group">
+        <label class="form-label" for="pv-nombre">Nombre del Local / Punto:<span class="req-mark">*</span></label>
+        <input
+          type="text"
+          id="pv-nombre"
+          name="nombre"
+          class="form-control touch-input"
+          required
+          minlength="3"
+          maxlength="60"
+          data-live="true"
+          placeholder="Ej: Cafetería Felinos"
+          data-msg-required="Ingrese el nombre del punto de venta."
+          data-msg-minlength="El nombre debe tener al menos 3 caracteres."
+        >
+        <div class="field-error" data-for="pv-nombre"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="pv-ubicacion">Ubicación en el Parque:</label>
+        <input
+          type="text"
+          id="pv-ubicacion"
+          name="ubicacion"
+          class="form-control touch-input"
+          maxlength="100"
+          data-live="true"
+          placeholder="Ej: Sector Acceso Sur"
+        >
+        <div class="field-error" data-for="pv-ubicacion"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-touch btn-secondary" onclick="SafariUI.closeModal('modal-crear-pv');">Cancelar</button>
+        <button type="submit" class="btn-touch btn-safari-primary">✔ Crear Local</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card-box">
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nombre del Local</th>
+          <th>Ubicación</th>
+          <th>Mesas Habilitadas</th>
+          <th>Estado</th>
+          <th style="text-align: right;">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pv in puntos %}
+        <tr {% if not pv.activo %}style="opacity: 0.6; background: var(--surface-warm);"{% endif %}>
+          <td>#{{ pv.id_punto_venta }}</td>
+          <td><strong>{{ pv.nombre }}</strong></td>
+          <td>{{ pv.ubicacion|default:"Sin especificar" }}</td>
+          <td>{{ pv.mesas_activas }} mesas</td>
+          <td>
+            {% if pv.activo %}
+              <span style="color: var(--safari-green-deep); font-weight: 800;">● Habilitado</span>
+            {% else %}
+              <span style="color: var(--safari-red); font-weight: 800;">○ Inactivo</span>
+            {% endif %}
+          </td>
+          <td style="text-align: right;">
+            <form method="post" style="display: inline;"
+                  {% if pv.activo %}
+                  data-confirm-title="¿Desactivar local?"
+                  data-confirm-msg="El local '{{ pv.nombre }}' quedará inactivo."
+                  data-confirm-icon="warning"
+                  data-confirm-btn="Sí, desactivar"
+                  data-confirm-color="#C62828"
+                  {% endif %}>
+              {% csrf_token %}
+              <input type="hidden" name="action" value="toggle_activo">
+              <input type="hidden" name="pv_id" value="{{ pv.id_punto_venta }}">
+              <button type="submit" class="btn-touch btn-table-action {% if pv.activo %}btn-danger{% else %}btn-success{% endif %}">
+                {% if pv.activo %}Desactivar{% else %}Habilitar{% endif %}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

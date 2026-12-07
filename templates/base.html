@@ -1,0 +1,149 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1F272B">
+  <title>{% block title %}Sistema Web de Ventas y Pedidos{% endblock %} - Parque Safari</title>
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <link rel="icon" type="image/png" href="{% static 'img/logo_parque_safari.png' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+  {% if user.is_authenticated %}
+  <!-- Barra Superior Fija de Contexto Operativo - Parque Safari Rancagua -->
+  <header class="top-status-bar">
+    <div class="top-bar-content">
+      <div class="brand-section">
+        <a href="{% url 'panel_redireccion' %}" class="brand-title">
+          <img src="{% static 'img/logo_parque_safari.png' %}" alt="Logo Parque Safari" class="brand-logo-img">
+          <span>PARQUE SAFARI</span>
+        </a>
+      </div>
+
+      <div class="operational-badges">
+        <!-- Punto de Venta Activo -->
+        <div class="op-badge">
+          📍 Local: <strong>{{ pos_punto_venta.nombre|default:"Sin Local Asignado" }}</strong>
+        </div>
+
+        <!-- Estado de Jornada -->
+        {% if pos_jornada %}
+          <div class="op-badge open">
+            ☀️ Jornada: <strong>ABIERTA (#{{ pos_jornada.id_jornada }})</strong>
+          </div>
+        {% else %}
+          <div class="op-badge closed">
+            🌙 Jornada: <strong>CERRADA</strong>
+          </div>
+        {% endif %}
+
+        <!-- Estado de Caja según Rol Operativo -->
+        {% if pos_rol_nombre == 'Cajero' %}
+          {% if pos_caja %}
+            <div class="op-badge open">
+              💵 Caja: <strong>#{{ pos_caja.id_caja }} (ABIERTA)</strong>
+            </div>
+          {% else %}
+            <div class="op-badge closed">
+              💵 Caja: <strong>CERRADA</strong>
+            </div>
+          {% endif %}
+        {% elif user.is_superuser or pos_rol_nombre == 'Administrador' %}
+          {% if pos_caja %}
+            <div class="op-badge open">
+              💵 Caja: <strong>#{{ pos_caja.id_caja }} (ABIERTA)</strong>
+            </div>
+          {% elif pos_cajas_abiertas_total > 0 %}
+            <div class="op-badge open">
+              💵 Cajas Activas: <strong>{{ pos_cajas_abiertas_total }}</strong>
+            </div>
+          {% else %}
+            <div class="op-badge closed">
+              💵 Cajas: <strong>CERRADAS</strong>
+            </div>
+          {% endif %}
+        {% else %}
+          {% if pos_cajas_abiertas_local > 0 %}
+            <div class="op-badge open">
+              💵 Caja Local: <strong>{{ pos_cajas_abiertas_local }} {% if pos_cajas_abiertas_local == 1 %}ABIERTA{% else %}ABIERTAS{% endif %}</strong>
+            </div>
+          {% else %}
+            <div class="op-badge closed">
+              💵 Caja Local: <strong>CERRADA</strong>
+            </div>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      <div class="user-nav-section">
+        <div class="user-tag">
+          <div class="user-name">{{ user.nombre_completo }}</div>
+          <div class="user-role">{{ pos_rol_nombre }}</div>
+        </div>
+        <form method="post" action="{% url 'logout' %}" style="margin: 0;">
+          {% csrf_token %}
+          <button type="submit" class="btn-touch btn-danger btn-table-action" title="Cerrar Sesión">
+            Cerrar Sesión ⏻
+          </button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <!-- Barra de Navegación Táctil por Perfil Operativo -->
+  <nav class="role-nav-bar" aria-label="Navegación operativa">
+    <div class="nav-links-wrap">
+      {% if user.is_superuser or user.rol.nombre_rol == 'Administrador' %}
+        <a href="{% url 'admin_panel' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'admin_panel' %}active{% endif %}">📊 Dashboard</a>
+        <a href="{% url 'pos_venta' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'pos_venta' %}active{% endif %}">🛒 Terminal POS</a>
+        <a href="{% url 'caja_panel' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'caja_panel' %}active{% endif %}">💵 Cajas y Jornadas</a>
+        <a href="{% url 'cocina_panel' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'cocina_panel' %}active{% endif %}">👨‍🍳 Monitor Cocina</a>
+        <a href="{% url 'mesero_panel' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'mesero_panel' %}active{% endif %}">🍽️ Salón y Mesas</a>
+        <a href="{% url 'gestion_mesas' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'gestion_mesas' %}active{% endif %}">🪑 Mesas A1-H7</a>
+        <a href="{% url 'gestion_productos' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'gestion_productos' %}active{% endif %}">🍔 Catálogo Productos</a>
+        <a href="{% url 'gestion_menus' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'gestion_menus' %}active{% endif %}">📋 Menús por Local</a>
+        <a href="{% url 'gestion_puntos_venta' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'gestion_puntos_venta' %}active{% endif %}">🏪 Locales</a>
+        <a href="{% url 'consumos_internos_panel' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'consumos_internos_panel' %}active{% endif %}">👤 Consumos Internos</a>
+        <a href="{% url 'reportes_estadisticas' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'reportes_estadisticas' %}active{% endif %}">📈 Reportes</a>
+        <a href="{% url 'gestion_usuarios' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'gestion_usuarios' %}active{% endif %}">👥 Usuarios y Roles</a>
+        <a href="{% url 'panel_auditoria' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'panel_auditoria' %}active{% endif %}">🛡️ Auditoría</a>
+      {% elif user.rol.nombre_rol == 'Cajero' %}
+        <a href="{% url 'caja_panel' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'caja_panel' %}active{% endif %}">💵 Mi Caja y Jornada</a>
+        <a href="{% url 'pos_venta' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'pos_venta' %}active{% endif %}">🛒 Terminal POS</a>
+        {% if pos_tiene_mesas %}
+        <a href="{% url 'mesero_panel' %}" class="nav-pill-btn {% if request.resolver_match.url_name == 'mesero_panel' %}active{% endif %}">🍽️ Estado de Mesas</a>
+        {% endif %}
+      {% elif user.rol.nombre_rol == 'Mesero' %}
+        <a href="{% url 'mesero_panel' %}" class="nav-pill-btn active">🍽️ Salón, Mesas y Despacho</a>
+      {% elif user.rol.nombre_rol == 'Cocinero' %}
+        <a href="{% url 'cocina_panel' %}" class="nav-pill-btn active">👨‍🍳 Monitor de Cocina</a>
+      {% endif %}
+    </div>
+  </nav>
+  {% endif %}
+
+  <!-- Contenedor Principal de la Vista -->
+  <main class="main-wrapper">
+    {% if messages %}
+    <div class="messages-container" role="status" aria-live="polite">
+      {% for message in messages %}
+      <div class="alert alert-{{ message.tags }}">
+        <span>{{ message }}</span>
+        <button type="button" class="alert-close-btn" aria-label="Cerrar alerta" onclick="this.parentElement.remove();">&times;</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{% static 'vendor/sweetalert2.all.min.js' %}"></script>
+  <script src="{% static 'js/safari_pagination.js' %}"></script>
+  <script src="{% static 'js/validaciones.js' %}"></script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>
