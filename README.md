@@ -43,19 +43,25 @@ pip install -r requirements.txt
 
 # 2. Crear archivo .env local (excluido de Git)
 copy .env.example .env
-# Editar .env y definir: MYSQL_PASSWORD=<tu_password_mysql>
+# Editar .env y definir al menos:
+#   DJANGO_DEBUG=True
+#   MYSQL_PASSWORD=<tu_password_mysql>
 
 # 3. Crear base de datos en MySQL 8.0
 # CREATE DATABASE parque_safari_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-# 4. Migrar, crear caché compartida y cargar datos iniciales
+# 4. Opción A — Migrar esquema, crear caché compartida y cargar semillas
 python manage.py migrate
 python manage.py createcachetable
 python manage.py seed_data
 python manage.py seed_mesas
 
+#    Opción B — Importar respaldo SQL incluido (esquema DDL en parque_safari_ddl.sql)
+# mysql -u root -p parque_safari_db < parque_safari_bd.sql
+
 # 5. Ejecutar servidor local
 python manage.py runserver
+# Abrir en navegador: http://127.0.0.1:8000/login/
 ```
 
 ---
@@ -127,9 +133,36 @@ python manage.py collectstatic --noinput
 ## 3. Pruebas Automatizadas y Rendimiento
 
 ```powershell
-# Suite funcional y de seguridad (40/40 aprobadas sobre MySQL 8.0)
+# Suite funcional y de seguridad (41/41 pruebas en tests/ sobre MySQL 8.0)
 pytest tests/ -v --cov=. --cov-report=term-missing
 
 # Benchmark de concurrencia y estrés (PR-01 a PR-05 — 0,0 % error HTTP)
 python tests/benchmark_rendimiento.py
+```
+
+---
+
+## 4. Estructura del Proyecto
+
+```text
+parque_safari/
+├── auditoria/                # Registro inmutable de eventos críticos
+├── caja/                     # Jornada diaria, cajas individuales y arqueo
+├── catalogo/                 # Puntos de venta, productos y menús
+├── cocina/                   # Monitor KDS FIFO, adiciones y cancelaciones
+├── comprobantes/             # Emisión e impresión térmica 80 mm
+├── config/                   # settings.py, settings_prod.py, urls.py, wsgi.py
+├── mesas/                    # Salón A1–H7, pedidos de mesero y cuentas abiertas
+├── usuarios/                 # Autenticación nominal, RBAC y comandos seed_data
+├── ventas/                   # Terminal POS, consumos internos y reportes
+├── static/                   # CSS, JS de validaciones/paginación y logo
+├── templates/                # Plantillas HTML por módulo y páginas 400/403/404/500
+├── tests/                    # 41 pruebas automatizadas (pytest) y benchmark
+├── manage.py
+├── parque_safari_ddl.sql     # Esquema relacional DDL (17 tablas InnoDB en 3FN)
+├── parque_safari_bd.sql      # Respaldo SQL con datos iniciales de demostración
+├── .env.example              # Plantilla de variables de entorno (sin secretos)
+├── pytest.ini
+├── requirements.txt
+└── sonar-project.properties  # Configuración de análisis estático SonarCloud
 ```
