@@ -25,6 +25,18 @@ class TestAutenticacionYSeguridad:
         assert 'Safari2026!' not in html
         assert 'admin_safari' not in html
 
+    def test_login_campos_vacios_validado_sin_error_500(self):
+        """Valida rechazo controlado ante usuario o contraseña vacíos sin provocar HTTP 500."""
+        c = Client()
+        for payload in (
+            {'username': '', 'password': ''},
+            {'username': 'cajero_pytest', 'password': ''},
+            {'username': '', 'password': 'Password123!'},
+        ):
+            resp = c.post(reverse('login'), payload)
+            assert resp.status_code == 200
+            assert not resp.wsgi_request.user.is_authenticated
+
     def test_login_usuario_inactivo_bloqueado_rn01(self, roles, punto_venta):
         Usuario.objects.create_user(
             username='inactivo_rn01',
